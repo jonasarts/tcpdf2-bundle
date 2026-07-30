@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Renamed the package from `jonasarts/tcpdf-bundle` to `jonasarts/tcpdf2-bundle`.
+  Following the house convention (`registry2-bundle`, `pagination2-bundle`), only
+  the package name carries the `2`; the PHP namespace remains
+  `jonasarts\Bundle\TCPDFBundle\` and the bundle class remains `TCPDFBundle`.
+  The two packages conflict and cannot be installed side by side.
+
+### Notes
+
+- This package is the migration target for
+  [`tecnickcom/tc-lib-pdf`](https://github.com/tecnickcom/tc-lib-pdf) `^8`, the
+  modern successor of TCPDF (`tecnickcom/tcpdf` is deprecated upstream:
+  *"Deprecated legacy PDF engine for PHP. Use instead tecnickcom/tc-lib-pdf."*).
+  `jonasarts/tcpdf-bundle` stays on the legacy `tecnickcom/tcpdf` 6.x engine.
+- The migration has **not** been performed yet; `require` still points at
+  `tecnickcom/tcpdf`. `tc-lib-pdf` is not a drop-in replacement, so it will land
+  as one deliberate major release.
+
 ## [8.0.1] - 2026-06-28
 
 ### Fixed

@@ -6,7 +6,7 @@ Setting up the bundle
 Execute this console command in your project:
 
 ``` bash
-composer require jonasarts/tcpdf-bundle
+composer require jonasarts/tcpdf2-bundle
 ```
 
 ## Enable the bundle

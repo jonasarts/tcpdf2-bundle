@@ -1,5 +1,5 @@
-jonasarts tcpdf-bundle
-======================
+jonasarts tcpdf2-bundle
+=======================
 
 Installation
 ------------

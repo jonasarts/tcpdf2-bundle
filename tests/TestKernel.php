@@ -49,12 +49,12 @@ class TestKernel extends Kernel
     #[Override]
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir().'/tcpdf-bundle/cache/'.$this->environment;
+        return sys_get_temp_dir().'/tcpdf2-bundle/cache/'.$this->environment;
     }
 
     #[Override]
     public function getLogDir(): string
     {
-        return sys_get_temp_dir().'/tcpdf-bundle/logs';
+        return sys_get_temp_dir().'/tcpdf2-bundle/logs';
     }
 }

@@ -4,6 +4,21 @@ This is a jonasarts Symfony bundle. **`registry2-bundle` is the canonical
 template**; keep this bundle aligned (checked by `registry2-bundle/tools/drift-lint.sh`).
 This file and `CONTRIBUTING.md` are `export-ignore`d.
 
+This package is `jonasarts/tcpdf2-bundle`, the successor of
+`jonasarts/tcpdf-bundle`. Per house convention (see `registry2-bundle`,
+`pagination2-bundle`) only the **package name** carries the `2`; the PHP
+namespace stays `jonasarts\Bundle\TCPDFBundle\` and the bundle class stays
+`src/TCPDFBundle.php`. The two packages therefore conflict and must not be
+installed side by side.
+
+**Purpose of the fork:** `tecnickcom/tcpdf` is deprecated upstream in favour of
+`tecnickcom/tc-lib-pdf` (^8, PHP >= 8.2). `tcpdf-bundle` stays on the legacy 6.x
+engine; **this bundle is the migration target for tc-lib-pdf**. The migration is
+not started yet — `require` still points at `tecnickcom/tcpdf`. Do not switch the
+dependency piecemeal: `tc-lib-pdf` is not a drop-in replacement (no `\TCPDF`
+base class, no `Header()`/`Footer()` overrides, no `Cell()`/`MultiCell()`), so it
+lands as one deliberate major release.
+
 ## Always
 
 - After editing `composer.json`, run `composer normalize` and

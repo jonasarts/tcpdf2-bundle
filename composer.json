@@ -1,5 +1,5 @@
 {
-    "name": "jonasarts/tcpdf-bundle",
+    "name": "jonasarts/tcpdf2-bundle",
     "description": "A TCPDF Bundle for Symfony",
     "license": "MIT",
     "type": "symfony-bundle",
@@ -13,7 +13,7 @@
             "homepage": "https://www.jonasarts.com"
         }
     ],
-    "homepage": "https://github.com/jonasarts/tcpdf-bundle",
+    "homepage": "https://github.com/jonasarts/tcpdf2-bundle",
     "require": {
         "php": ">=8.4",
         "ext-ctype": "*",

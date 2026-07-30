@@ -1,13 +1,20 @@
-tcpdf-bundle
-============
+tcpdf2-bundle
+=============
 
 Simplified access to the TCPDF PHP class for the Symfony framework, with helpers
 for the Swiss QR-bill.
 
-[![Latest Stable Version](https://poser.pugx.org/jonasarts/tcpdf-bundle/v)](https://packagist.org/packages/jonasarts/tcpdf-bundle)
-[![Total Downloads](https://poser.pugx.org/jonasarts/tcpdf-bundle/downloads)](https://packagist.org/packages/jonasarts/tcpdf-bundle)
-[![License](https://poser.pugx.org/jonasarts/tcpdf-bundle/license)](https://packagist.org/packages/jonasarts/tcpdf-bundle)
-[![CI](https://github.com/jonasarts/tcpdf-bundle/actions/workflows/ci.yml/badge.svg)](https://github.com/jonasarts/tcpdf-bundle/actions/workflows/ci.yml)
+Successor to [jonasarts/tcpdf-bundle](https://github.com/jonasarts/tcpdf-bundle),
+which stays on the legacy `tecnickcom/tcpdf` 6.x engine. This bundle is the
+migration target for [`tecnickcom/tc-lib-pdf`](https://github.com/tecnickcom/tc-lib-pdf),
+the modern successor of TCPDF. The PHP namespace is unchanged
+(`jonasarts\Bundle\TCPDFBundle\`), so the two packages cannot be installed
+side by side.
+
+[![Latest Stable Version](https://poser.pugx.org/jonasarts/tcpdf2-bundle/v)](https://packagist.org/packages/jonasarts/tcpdf2-bundle)
+[![Total Downloads](https://poser.pugx.org/jonasarts/tcpdf2-bundle/downloads)](https://packagist.org/packages/jonasarts/tcpdf2-bundle)
+[![License](https://poser.pugx.org/jonasarts/tcpdf2-bundle/license)](https://packagist.org/packages/jonasarts/tcpdf2-bundle)
+[![CI](https://github.com/jonasarts/tcpdf2-bundle/actions/workflows/ci.yml/badge.svg)](https://github.com/jonasarts/tcpdf2-bundle/actions/workflows/ci.yml)
 
 Requires PHP 8.4 and Symfony `^7.0 || ^8.0`.
 
