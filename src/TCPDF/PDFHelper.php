@@ -33,6 +33,11 @@ abstract class PDFHelper
 
     final public const FONT_BOLD = 'helveticaB';
 
+    /**
+     * Stroke width of the corner marks framing the "fill in by hand" boxes.
+     */
+    private const CORNER_RECT_LINE_WIDTH = 0.27;
+
     public static function addDebugGrid(TCPDF &$pdf): void
     {
         // debug grid
@@ -283,26 +288,26 @@ abstract class PDFHelper
         $pdf->setCellHeightRatio(1);
     }
 
-    public static function drawCornerRect(TCPDF $pdf, float $x, float $y, int $w, int $h): void
+    public static function drawCornerRect(TCPDF $pdf, float $x, float $y, int $w, int $h, float $lineWidth = self::CORNER_RECT_LINE_WIDTH): void
     {
         $dx = 3;
         $dy = 2;
 
         // tl
-        $pdf->Line($x, $y, $x + $dx, $y);
-        $pdf->Line($x, $y, $x, $y + $dy);
+        $pdf->drawLine($x, $y, $x + $dx, $y, $lineWidth);
+        $pdf->drawLine($x, $y, $x, $y + $dy, $lineWidth);
 
         // tr
-        $pdf->Line($x + $w - $dx, $y, $x + $w, $y);
-        $pdf->Line($x + $w, $y, $x + $w, $y + $dy);
+        $pdf->drawLine($x + $w - $dx, $y, $x + $w, $y, $lineWidth);
+        $pdf->drawLine($x + $w, $y, $x + $w, $y + $dy, $lineWidth);
 
         // bl
-        $pdf->Line($x, $y + $h, $x + $dx, $y + $h);
-        $pdf->Line($x, $y + $h - $dy, $x, $y + $h);
+        $pdf->drawLine($x, $y + $h, $x + $dx, $y + $h, $lineWidth);
+        $pdf->drawLine($x, $y + $h - $dy, $x, $y + $h, $lineWidth);
 
         // br
-        $pdf->Line($x + $w - $dx, $y + $h, $x + $w, $y + $h);
-        $pdf->Line($x + $w, $y + $h - $dy, $x + $w, $y + $h);
+        $pdf->drawLine($x + $w - $dx, $y + $h, $x + $w, $y + $h, $lineWidth);
+        $pdf->drawLine($x + $w, $y + $h - $dy, $x + $w, $y + $h, $lineWidth);
     }
 
     /**
@@ -566,67 +571,48 @@ abstract class PDFHelper
         $y = $marginTop;
 
         // EZS
-        $pdf->Line(0, $y, $a4_w, $y);
-        $pdf->Line($r_w, $y, $r_w, $a4_h);
+        $pdf->drawLine(0, $y, $a4_w, $y);
+        $pdf->drawLine($r_w, $y, $r_w, $a4_h);
 
         // Schere
-        $pdf->setFontSubsetting(true);
-        $pdf->Image($asset_image_schere, $x, $y - 5, 5);
+        $pdf->drawImage($asset_image_schere, $x, $y - 5, 5);
 
         // -- Empfangsschein -- -- --
 
         // - Titel
         $y += $p;
-        $pdf->SetFont('Helvetica', 'B', 11);
-        $pdf->SetXY($x, $y);
-        $pdf->Cell($r_w - $p - $leftBorder, 4, 'Empfangsschein');
-        $pdf->SetFont('Helvetica', size: $font_size - 1);
+        $pdf->setFont('helvetica', 'B', 11);
+        $pdf->drawText('Empfangsschein', $x, $y, $r_w - $p - $leftBorder, 4);
+        $pdf->setFont('helvetica', '', $font_size - 1);
 
         // - Angaben
         $y += 5;
-        $pdf->SetXY($x, $y);
-        $pdf->writeHTMLCell(
-            $r_w - $p - $leftBorder,
-            46 + 5 + 5,
-            $x,
-            $y,
-            $recipt_text_data,
-            ln: 0
-        );
+        $pdf->addHTMLCell($recipt_text_data, $x, $y, $r_w - $p - $leftBorder, 46 + 5 + 5);
 
         // empty senderName -> 52x20mm rect
         if ('' === $senderName || '0' === $senderName) {
             $fakeHeight = self::measureHtmlCellHeight($pdf, $r_w - $p - $leftBorder, $payment_text_data);
 
-            $pdf->SetXY($x, $y);
-            $pdf->SetLineStyle(['width' => 0.27]);
             static::drawCornerRect($pdf, $x - 2, $y + $fakeHeight, 52, 20);
-            $pdf->SetLineStyle(['width' => 0.25]);
         }
 
         // - Betrag
         $y += 46 + 5 + 5;
-        $pdf->SetFont('Helvetica', 'B', size: 7 - 1);
-        $pdf->SetXY($x, $y);
-        $pdf->Cell($r_w - $p - $leftBorder, 4, 'Währung');
-        $pdf->SetXY($r_w - $p - 30, $y);
-        $pdf->Cell($r_w - $p - $leftBorder, 4, 'Betrag');
-        $pdf->SetFont('Helvetica', size: $font_size - 1);
-        $pdf->SetXY($x, $y + 5);
-        $pdf->Cell(10, 4, 'CHF');
+        $pdf->setFont('helvetica', 'B', 7 - 1);
+        $pdf->drawText('Währung', $x, $y, $r_w - $p - $leftBorder, 4);
+        $pdf->drawText('Betrag', $r_w - $p - 30, $y, $r_w - $p - $leftBorder, 4);
+        $pdf->setFont('helvetica', '', $font_size - 1);
+        $pdf->drawText('CHF', $x, $y + 5, 10, 4);
         if ($amount > 0) {
-            $pdf->Text($r_w - $p - 30, $y + 5, $str_amount);
+            $pdf->drawText($str_amount, $r_w - $p - 30, $y + 5, 30, 4);
         } else {
             // 30x10mm rect
-            $pdf->SetLineStyle(['width' => 0.27]);
             static::drawCornerRect($pdf, $r_w - $p - 30, $y + 4, 30, 10);
-            $pdf->SetLineStyle(['width' => 0.25]);
 
             // - Annahmestelle
             $y += 15;
-            $pdf->SetFont('Helvetica', 'B', size: 7 - 1);
-            $pdf->SetXY($x, $y);
-            $pdf->Cell($r_w - $p - $leftBorder, 19, 'Annahmestelle  ', 0, 0, 'R', false, '', 0, false, 'T', 'T');
+            $pdf->setFont('helvetica', 'B', 7 - 1);
+            $pdf->drawText('Annahmestelle  ', $x, $y, $r_w - $p - $leftBorder, 19, 'R');
         }
 
         $x = $r_w + $p;
@@ -636,39 +622,30 @@ abstract class PDFHelper
 
         // - Titel
         $y += $p;
-        $pdf->SetFont('Helvetica', 'B', size: 11);
-        $pdf->SetXY($x, $y);
-        $pdf->Cell($a4_w - $r_w, 4, 'Zahlteil');
-        $pdf->SetFont('Helvetica', size: $font_size);
+        $pdf->setFont('helvetica', 'B', 11);
+        $pdf->drawText('Zahlteil', $x, $y, $a4_w - $r_w, 4);
+        $pdf->setFont('helvetica', '', $font_size);
 
         // - QR Code - 46x46mm
         $y += 5 + $p;
 
-        // QR Code Style
-        $style = ['border' => false, 'padding' => 0, 'fgcolor' => [0, 0, 0, 100], 'bgcolor' => false];
-
-        // QRCODE,<quality>
-        // quality -> L M Q H : low medium q? high error correction
-        $pdf->write2DBarcode($qr_data, 'QRCODE,M', $x, $y, 46, 46, $style, 'N');
+        // quality -> L M Q H : low medium quartile high error correction
+        $pdf->drawQrCode($qr_data, $x, $y, 46, 'M');
         // SWISS QR
-        $pdf->Image($asset_image_kreuz, $x + 23 - 3.5, $y + 23 - 3.5, 7, 7);
+        $pdf->drawImage($asset_image_kreuz, $x + 23 - 3.5, $y + 23 - 3.5, 7, 7);
 
         // - Betrag
         $y += 46 + $p;
-        $pdf->SetFont('Helvetica', 'B', size: 7);
-        $pdf->SetXY($x, $y);
-        $pdf->Cell(46 + $p, 4, 'Währung       Betrag');
-        $pdf->SetFont('Helvetica', size: $font_size);
-        $pdf->SetXY($x, $y + 5);
-        $pdf->Cell(10, 4, 'CHF');
+        $pdf->setFont('helvetica', 'B', 7);
+        $pdf->drawText('Währung       Betrag', $x, $y, 46 + $p, 4);
+        $pdf->setFont('helvetica', '', $font_size);
+        $pdf->drawText('CHF', $x, $y + 5, 10, 4);
         if ($amount > 0) {
             // output amount
-            $pdf->Text($x + $p + 11, $y + 5, $str_amount);
+            $pdf->drawText($str_amount, $x + $p + 11, $y + 5, 30, 4);
         } else {
             // 40x15mm rect
-            $pdf->SetLineStyle(['width' => 0.27]);
             static::drawCornerRect($pdf, $x + 46 + $p - 40, $y + 4, 40, 15);
-            $pdf->SetLineStyle(['width' => 0.25]);
         }
 
         // - Weitere Informationen
@@ -677,26 +654,20 @@ abstract class PDFHelper
 
         // - Angaben - reset y
         $y = $marginTop + $p;
-        $pdf->SetFont('Helvetica', size: $font_size);
-        $pdf->SetXY($x + 46 + $p, $y);
-        $pdf->writeHTMLCell(
-            w: $a4_w - $r_w - $p - 46 - $p - $rightBorder,
-            h: $r_h - 2 * $p - 19,
-            x: $r_w + $p + 46 + $p,
-            y: $y,
-            html: $payment_text_data,
-            ln: 0,
-            autopadding: true
+        $pdf->setFont('helvetica', '', $font_size);
+        $pdf->addHTMLCell(
+            $payment_text_data,
+            $r_w + $p + 46 + $p,
+            $y,
+            $a4_w - $r_w - $p - 46 - $p - $rightBorder,
+            $r_h - 2 * $p - 19,
         );
 
         // empty senderName -> 65x25mm rect
         if ('' === $senderName || '0' === $senderName) {
             $fakeHeight = self::measureHtmlCellHeight($pdf, $a4_w - $r_w - $p - 46 - $p - $rightBorder, $payment_text_data);
 
-            $pdf->SetXY($x, $y);
-            $pdf->SetLineStyle(['width' => 0.27]);
             static::drawCornerRect($pdf, $x + 46 + $p, $y + $fakeHeight, 65, 25);
-            $pdf->SetLineStyle(['width' => 0.25]);
         }
     }
 
@@ -783,13 +754,7 @@ abstract class PDFHelper
      */
     private static function measureHtmlCellHeight(TCPDF $pdf, float $width, string $html): float
     {
-        $probe = clone $pdf;
-        $probe->AddPage();
-
-        $startY = $probe->GetY();
-        $probe->writeHTMLCell($width, 0, null, null, $html, 0, 1, false, true, 'L', true);
-
-        return $probe->GetY() - $startY;
+        return $pdf->measureHtmlHeight($html, $width);
     }
 
     /**

@@ -102,6 +102,8 @@ class TCPDF extends BaseTcpdf
         $this->defaultOrientation = $orientation;
         $this->defaultFormat = $format;
 
+        self::registerFontPath();
+
         // __construct($unit, $isunicode, $subsetfont, $compress, $mode, $objEncrypt, $fileOptions, $cache)
         parent::__construct(
             $unit,
@@ -140,6 +142,24 @@ class TCPDF extends BaseTcpdf
     public static function imagesPath(): string
     {
         return self::assetsPath() . '/images';
+    }
+
+    /**
+     * Point `K_PATH_FONTS` at the bundled definitions unless the application already set it.
+     *
+     * Passing the definition file explicitly to {@see setFont()} covers direct calls, but the
+     * HTML/CSS renderer resolves fonts by family name through the engine's own lookup, which
+     * only honours this constant. Without it, any bold or italic run inside printed HTML — the
+     * QR-bill uses both — aborts with "unable to read file: helveticab.json".
+     *
+     * Defining it is therefore required, not merely convenient. An application that wants a
+     * different font set only has to define the constant before the first PDF is built.
+     */
+    private static function registerFontPath(): void
+    {
+        if (!\defined('K_PATH_FONTS')) {
+            \define('K_PATH_FONTS', self::fontsPath() . '/');
+        }
     }
 
     /**
@@ -190,6 +210,13 @@ class TCPDF extends BaseTcpdf
         $this->currentFont = ['family' => $family, 'style' => $style, 'size' => $size];
 
         $this->font->insert($this->pon, $family, $style, $size, null, null, self::resolveFontFile($family, $style));
+
+        // Selecting a font only updates the font stack. The engine writes the `Tf` operator
+        // into the content stream when a page starts, so a mid-page switch has to emit it
+        // explicitly - otherwise the following text silently keeps the previous font.
+        if ($this->page->getPageId() >= 0) {
+            $this->page->addContent($this->font->getOutCurrentFont());
+        }
     }
 
     /**
@@ -275,6 +302,90 @@ class TCPDF extends BaseTcpdf
     public function getPageHeight(int $pid = -1): float
     {
         return (float) $this->page->getPage($pid)['height'];
+    }
+
+    // endregion
+
+    // region drawing primitives
+
+    /**
+     * Draw a straight line.
+     */
+    public function drawLine(float $x1, float $y1, float $x2, float $y2, float $width = 0.25, string $color = 'black'): void
+    {
+        $this->page->addContent($this->graph->getLine($x1, $y1, $x2, $y2, [
+            'lineWidth' => $width,
+            'lineColor' => $color,
+        ]));
+    }
+
+    /**
+     * Draw a single line of text at an absolute position, without a cell box.
+     *
+     * @param string $align '' or 'L' (left), 'C' (centre), 'R' (right)
+     */
+    public function drawText(string $text, float $x, float $y, float $width = 0, float $height = 0, string $align = 'L'): void
+    {
+        $this->addTextCell($text, -1, $x, $y, $width, $height, halign: $align, drawcell: false);
+    }
+
+    /**
+     * Place an image. Omitting the height keeps the source aspect ratio.
+     *
+     * @throws InvalidArgumentException if the file cannot be read or measured
+     */
+    public function drawImage(string $file, float $x, float $y, float $width, ?float $height = null): void
+    {
+        if ($height === null) {
+            $size = @getimagesize($file);
+            if ($size === false) {
+                throw new InvalidArgumentException(sprintf('Unable to read image dimensions from "%s".', $file));
+            }
+
+            $height = $width * ($size[1] / $size[0]);
+        }
+
+        $iid = $this->image->add($file, null, null, false, 100, true, []);
+        $this->page->addContent($this->image->getSetImage($iid, $x, $y, $width, $height, $this->getPageHeight()));
+    }
+
+    /**
+     * Render a QR code as filled rectangles.
+     *
+     * The engine has no "draw barcode here" call; the barcode component yields the module
+     * rectangles relative to the requested size, which are painted onto the page.
+     */
+    public function drawQrCode(string $data, float $x, float $y, float $size = 46.0, string $errorCorrection = 'M'): void
+    {
+        // the barcode component sizes in whole units; the module rectangles it returns are
+        // fractional and still span exactly $size
+        $barcode = $this->barcode->getBarcodeObj('QRCODE,' . $errorCorrection, $data, (int) round($size), (int) round($size), 'black');
+
+        $content = '';
+        foreach ($barcode->getBarsArrayXYWH() as [$bx, $by, $bw, $bh]) {
+            $content .= $this->graph->getBasicRect($x + $bx, $y + $by, $bw, $bh, 'f');
+        }
+
+        $this->page->addContent($content);
+    }
+
+    /**
+     * Height in millimetres that the given HTML occupies at the given width.
+     *
+     * Rendered off-page onto a throwaway page so nothing is emitted into the document.
+     */
+    public function measureHtmlHeight(string $html, float $width): float
+    {
+        $probe = clone $this;
+        $page = $probe->addPage();
+        $top = 0.0;
+
+        $probe->getHTMLCell($html, 0, $top, $width, 0);
+        $box = $probe->getLastBBox();
+
+        unset($page);
+
+        return max(0.0, ($box['y'] + $box['h']) - $top);
     }
 
     // endregion
