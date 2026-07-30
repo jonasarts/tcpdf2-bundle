@@ -13,13 +13,14 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
+use Com\Tecnick\Pdf\Tcpdf as BaseTcpdf;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The createA3/A4/A5/A6 factories must produce pages with the ISO 216 portrait
- * dimensions (mm). We compare against TCPDF's own scaled page geometry.
+ * dimensions. getPageWidth()/getPageHeight() report the document unit (mm) directly.
  */
 class PaperFormatTest extends TestCase
 {
@@ -31,12 +32,26 @@ class PaperFormatTest extends TestCase
     {
         /** @var TCPDF $pdf */
         $pdf = TCPDF::{$factory}();
-        $pdf->AddPage();
+        $pdf->addPage();
 
-        $scale = $pdf->getScaleFactor();
+        $this->assertEqualsWithDelta($expectedMm[0], $pdf->getPageWidth(), 0.01, 'width');
+        $this->assertEqualsWithDelta($expectedMm[1], $pdf->getPageHeight(), 0.01, 'height');
+    }
 
-        $this->assertSame(round($expectedMm[0] * $scale), round($pdf->getPageWidth(1)));
-        $this->assertSame(round($expectedMm[1] * $scale), round($pdf->getPageHeight(1)));
+    /**
+     * Landscape swaps the two dimensions.
+     *
+     * @param array{0: int, 1: int} $expectedMm [width, height] in millimetres, portrait
+     */
+    #[DataProvider('paperProvider')]
+    public function testPaperFactoryLandscape(string $factory, array $expectedMm): void
+    {
+        /** @var TCPDF $pdf */
+        $pdf = TCPDF::{$factory}('L');
+        $pdf->addPage();
+
+        $this->assertEqualsWithDelta($expectedMm[1], $pdf->getPageWidth(), 0.01, 'width');
+        $this->assertEqualsWithDelta($expectedMm[0], $pdf->getPageHeight(), 0.01, 'height');
     }
 
     /**
@@ -53,6 +68,6 @@ class PaperFormatTest extends TestCase
     public function testFactoriesReturnTcpdfInstances(): void
     {
         $this->assertInstanceOf(TCPDF::class, TCPDF::createA4());
-        $this->assertInstanceOf(\TCPDF::class, TCPDF::createA4());
+        $this->assertInstanceOf(BaseTcpdf::class, TCPDF::createA4());
     }
 }

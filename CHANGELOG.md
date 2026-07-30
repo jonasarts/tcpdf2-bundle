@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.1.0] - 2026-07-31
+
+First release of `jonasarts/tcpdf2-bundle`. The rendering engine moves from the
+deprecated `tecnickcom/tcpdf` to its modern successor `tecnickcom/tc-lib-pdf`.
+
+### Changed
+
+- **The engine is now `tecnickcom/tc-lib-pdf` `^8.67`.** `TCPDF` extends
+  `Com\Tecnick\Pdf\Tcpdf` instead of `\TCPDF`; `tecnickcom/tcpdf` is gone.
+- **The legacy drawing API is gone.** `Cell()`, `MultiCell()`, `SetFont()`, `SetXY()`,
+  `Write()`, `Output()`, `writeHTMLCell()`, `write2DBarcode()` and the rest of the
+  TCPDF 6 surface no longer exist — there is no cursor, everything is positioned
+  absolutely. See `docs/02-basic-usage.md` for the replacements.
+- `registerHeader()` / `registerFooter()` closures now run from `defaultPageContent()`.
+  They receive the page id, may return a PDF content string, and a `static` closure is
+  invoked unbound instead of failing.
+- `getPageWidth()` / `getPageHeight()` return the document unit (mm) in every form; the
+  legacy `getPageWidth($page)` returned points.
+- `getTextColor()` was replaced by `setTextColor(string $color)`, which takes any
+  `tc-lib-color` notation. `getFont()` reports the selected font.
+- `PDFHelper::addDefaultFonts()` selects the faces rather than calling `AddFont()`, which
+  has no counterpart — fonts are resolved when selected.
+
+### Added
+
+- Drawing primitives on `TCPDF`: `drawText()`, `drawMultiCell()`, `drawLine()`,
+  `drawRect()`, `drawImage()`, `drawQrCode()`, `measureHtmlHeight()`, `getNumPages()`,
+  and `assetsPath()` / `fontsPath()` / `imagesPath()`.
+- The four Helvetica metrics (~48 KB) ship in `src/Resources/assets/fonts/` and
+  `K_PATH_FONTS` is pointed at them. Upstream generates fonts through a `make fonts` build
+  step that `composer install` never runs, which would leave the bundle broken out of the
+  box. Defining the constant beforehand still wins.
+- The constructor takes extra trusted directories for the engine's file sandbox, which
+  otherwise rejects local images outside its own tree — including this bundle's.
+- The constructor validates the page format and orientation.
+- Landscape coverage, font-across-page-break and header/footer-per-page tests; the unit
+  suite grew from 60 to 73 tests.
+
+### Fixed
+
+- Selecting a font mid-page had no effect: the engine only writes the `Tf` operator when
+  a page starts, so text silently kept the previously selected font.
+- The QR-bill receipt no longer calls `setHtmlVSpace()`. Its values were tuned for the
+  legacy engine; tc-lib-pdf reads them differently and they *added* ~6 mm, pushing the
+  address block into the amount row. The engine defaults restore the original spacing.
+
+## [8.0.1-legacy]
+
+The entries below document `jonasarts/tcpdf-bundle`, from which this package was forked.
+They are kept for provenance; those versions were never released under this name.
+
 ### Changed
 
 - Renamed the package from `jonasarts/tcpdf-bundle` to `jonasarts/tcpdf2-bundle`.

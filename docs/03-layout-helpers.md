@@ -10,19 +10,23 @@ Swiss QR-bill (ESR) renderer, and the typed DTO API added in 8.0.
 
 - `TCPDF::createA3()`, `createA4()`, `createA5()`, `createA6()` — return a portrait
   document in millimetres for the given ISO 216 format.
-- `registerHeader(Closure $c)` / `registerFooter(Closure $c)` — the closure is invoked,
-  bound to the document instance, from `Header()` / `Footer()`. Inside the closure `$this`
-  is the PDF, so you can call any TCPDF method directly.
-- `getTextColor(): array` — the current foreground color as `['R'=>…, 'G'=>…, 'B'=>…]`.
+- `createA3('L')` etc. — pass `'L'` for landscape.
+- `registerHeader(Closure $c)` / `registerFooter(Closure $c)` — the closure runs for every
+  page, from `defaultPageContent()`. It receives the page id and is bound to the document,
+  so `$this` is the PDF. It may draw directly and/or return a PDF content string, which is
+  appended to the page. A `static` closure is called unbound instead of being rejected.
+- `getFont(): array` — the selected `['family' => …, 'style' => …, 'size' => …]`.
 
 ```php
 $pdf = TCPDF::createA4();
-$pdf->registerFooter(function (): void {
-    $this->SetY(-15);
-    $this->Cell(0, 10, 'Page '.$this->getAliasNumPage(), 0, 0, 'C');
+$pdf->registerFooter(function (int $pid): string {
+    return $this->getTextCell('Page '.($pid + 1), $pid, 0, 285, $this->getPageWidth(), 5, halign: 'C');
 });
-$pdf->AddPage();
+$pdf->addPage();
 ```
+
+> The closure is invoked while the page is being set up, so draw at absolute
+> coordinates rather than relying on a cursor — there is none.
 
 ## Geometry: `Rect`
 

@@ -22,7 +22,7 @@
         "symfony/dependency-injection": "^7.0 || ^8.0",
         "symfony/http-kernel": "^7.0 || ^8.0",
         "symfony/yaml": "^7.0 || ^8.0",
-        "tecnickcom/tcpdf": "^6.10"
+        "tecnickcom/tc-lib-pdf": "^8.67"
     },
     "require-dev": {
         "ergebnis/composer-normalize": "^2.52",

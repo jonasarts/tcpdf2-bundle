@@ -35,43 +35,56 @@ A basic example:
     // TCPDF $pdf;
 
     // set document information
-    $pdf->SetCreator(PDF_CREATOR);
-    $pdf->SetAuthor('');
-    $pdf->SetTitle('TCPDF Example');
-    $pdf->SetSubject('TCPDF Example');
-    $pdf->SetKeywords('TCPDF, example');
+    $pdf->setCreator('My Application');
+    $pdf->setAuthor('Jane Doe');
+    $pdf->setTitle('TCPDF Example');
+    $pdf->setSubject('TCPDF Example');
+    $pdf->setKeywords('TCPDF, example');
 
-    // remove default header/footer
-    $pdf->setPrintHeader(false);
-    $pdf->setPrintFooter(false);
+    // select a font (family, style, size in pt)
+    $pdf->setFont('helvetica', '', 12);
 
-    // set default monospaced font
-    $pdf->SetDefaultMonospacedFont(PDF_FONT_MONOSPACED);
+    $pdf->addPage();
 
-    // set margins
-    $pdf->SetMargins(PDF_MARGIN_LEFT, PDF_MARGIN_TOP, PDF_MARGIN_RIGHT);
+    // draw a single line of text at an absolute position (mm from the top-left)
+    $pdf->drawText('TCPDF Example 002', 20, 20, 170, 6);
 
-    // set auto page breaks
-    $pdf->SetAutoPageBreak(TRUE, PDF_MARGIN_BOTTOM);
+    // multi-line text: newlines are honoured, long lines wrap at the given width
+    $txt = "Header and footer are opt-in - register a closure for them.\n"
+         . 'Coordinates are millimetres, measured from the top-left corner.';
+    $pdf->drawMultiCell($txt, 20, 30, 170, 20);
 
-    // set font
-    $pdf->SetFont('times', '', 12);
+    // or let the HTML/CSS renderer lay text out
+    $pdf->addHTMLCell('<p><b>Bold</b> and <i>italic</i> work too.</p>', 20, 55, 170, 10);
 
-    $pdf->AddPage();
-
-    // set some text to print
-    $txt = <<<EOD
-TCPDF Example 002
-
-Default page header and footer are disabled using setPrintHeader() and setPrintFooter() methods.
-EOD;
-
-    // print a block of text using Write()
-    $pdf->Write(0, $txt, '', 0, '', true, 0, false, false, 0);
-
-    $pdf->Output('example_002.pdf', 'I');
+    // the raw PDF as a string; savePDF()/downloadPDF()/renderPDF() are also available
+    $data = $pdf->getOutPDFString();
 ```
 
-Read the documentation for the TCPDF class on the [TCPDF Website](http://www.tcpdf.org)!
+## Where the API lives
+
+The service extends `Com\Tecnick\Pdf\Tcpdf` from
+[`tecnickcom/tc-lib-pdf`](https://github.com/tecnickcom/tc-lib-pdf), so its whole API is
+available on `$pdf` — `addPage()`, `addTextCell()`, `addHTMLCell()`, `setTitle()`,
+`getOutPDFString()` and so on. This bundle adds page-format factories, font handling with
+bundled metrics, header/footer closures, the Swiss QR-bill and the address boxes, plus a
+few convenience primitives:
+
+| Method | Purpose |
+| --- | --- |
+| `setFont($family, $style, $size)` | select a font; bundled Helvetica resolves automatically |
+| `drawText($text, $x, $y, $w, $h, $align)` | one line of text, no cell box |
+| `drawMultiCell($text, $x, $y, $w, $h, ...)` | wrapped multi-line text |
+| `drawLine($x1, $y1, $x2, $y2, $width)` | a straight line |
+| `drawRect($x, $y, $w, $h, $lineWidth)` | a rectangle outline |
+| `drawImage($file, $x, $y, $w, $h)` | an image; omit `$h` to keep the aspect ratio |
+| `drawQrCode($data, $x, $y, $size)` | a QR code |
+| `setTextColor($color)` | `'black'`, `'#333333'`, `'cmyk(0,0,0,80)'`, … |
+| `measureHtmlHeight($html, $width)` | height the HTML would occupy, in mm |
+| `getPageWidth()` / `getPageHeight()` | page size in the document unit |
+| `getNumPages()` | number of pages added |
+
+Read the upstream documentation at [tcpdf.org](https://tcpdf.org) and in the
+[tc-lib-pdf repository](https://github.com/tecnickcom/tc-lib-pdf).
 
 [Return to the index.](index.md)
