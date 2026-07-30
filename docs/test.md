@@ -56,10 +56,20 @@ Swiss QR-bill logic:
 - `TCPDFTest` — the `TCPDF` / `PDFHelper` drawing behaviour, exercised via
   `tests/Support/RecordingTCPDF` (a recording double that captures the drawing
   calls).
-- `AddressBoxTest` / `HeaderFooterTest` — layout helpers and their millimetre
-  coordinates.
+- `AddressBoxTest` / `HeaderFooterTest` — layout helpers, their millimetre coordinates
+  and the debug frame.
+- `EsrPartyTest` — field limits, name trimming and the per-mode QR-bill address lines.
 - `BankingUtilsTest` — ESR reference-number generation and validation.
 - `QrPayloadTest` — the SPC QR payload (K-/S-mode), escaping and edge cases.
+- `EsrLayoutTest` — a golden-file regression on the whole QR-bill layout, recorded
+  through `tests/Support/TracingTCPDF` (see below).
+- `EsrRenderingTest` — renders complete bills through the real engine. The golden test
+  stubs the barcode, images and HTML renderer, so it would stay green even if none of them
+  worked; this one actually produces a PDF.
+- `EsrEntryPointsTest` — page-break behaviour of the footer/page variants and the
+  validation contracts (mode, country codes, missing assets).
+- `DrawingPrimitivesTest` — the primitives on `TCPDF`, the debug grid, the default fonts
+  and the document-level address-box wrappers.
 - `DtoTest` / `EnumTest` / `RectTest` / `PaperFormatTest` — the typed DTO API,
   enums, geometry and paper-format value objects.
 
@@ -70,6 +80,30 @@ composer test
 # or
 vendor/bin/phpunit --testsuite unit
 ```
+
+### Golden files for the QR-bill layout
+
+`PDFHelper::addQrCodeEsr()` draws the payment part and receipt in one long routine, and
+every millimetre of it is a contract with the QR-bill standard. `EsrLayoutTest` therefore
+freezes the complete, ordered sequence of drawing calls plus the printed HTML in
+`tests/fixtures/esr_layout_*.txt`, recorded by the `TracingTCPDF` double.
+
+Five scenarios cover both address modes, both amount states, a present and an absent
+reference, a named vs. an empty payer, and a named payer without an address.
+
+After an *intentional* layout change, regenerate and review the diff:
+
+```bash
+UPDATE_ESR_GOLDEN=1 vendor/bin/phpunit --testsuite unit --filter EsrLayoutTest
+git diff tests/fixtures
+```
+
+Never run it just to make the test pass — the diff is the review.
+
+The golden files record *which* calls happen with *which* arguments, not what they
+produce: `TracingTCPDF` stubs `drawQrCode()`, `drawImage()`, `addHTMLCell()` and
+`measureHtmlHeight()`. `EsrRenderingTest` covers the other half by rendering real
+documents. Both are needed; neither replaces the other.
 
 ### integration — `tests/Integration/`
 

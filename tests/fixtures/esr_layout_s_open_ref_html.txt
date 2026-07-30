@@ -1,0 +1,10 @@
+----- html#0 -----
+<h1 style="font-size: 6pt; font-weight: bold;">Konto / Zahlbar an</h1><p>CH44 3199 9123 0008 8901 2<br>
+Robert Schneider AG<br>
+Rue du Lac 1268<br>
+2501 Biel</p><h1 style="font-size: 6pt; font-weight: bold;">Referenz</h1><p>21 00000 00003 13947 14300 09017</p><h1 style="font-size: 6pt; font-weight: bold;">Zahlbar durch</h1>
+----- html#1 -----
+<h1 style="font-size: 7pt; font-weight: bold;">Konto / Zahlbar an</h1><p>CH44 3199 9123 0008 8901 2<br>
+Robert Schneider AG<br>
+Rue du Lac 1268<br>
+2501 Biel</p><h1 style="font-size: 7pt; font-weight: bold;">Referenz</h1><p>21 00000 00003 13947 14300 09017</p><h1 style="font-size: 7pt; font-weight: bold;">Zusätzliche Informationen</h1><p>Order from 15.06.2026</p><h1 style="font-size: 7pt; font-weight: bold;">Zahlbar durch</h1>

@@ -19,6 +19,7 @@ use InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
 use Override;
 use ReflectionClass;
 use ReflectionFunction;
@@ -58,6 +59,11 @@ class TCPDF extends BaseTcpdf
 
     private const float DEFAULT_FONT_SIZE = 10.0;
 
+    /**
+     * Stroke width of the corner marks framing a "fill in by hand" area.
+     */
+    private const float CORNER_RECT_LINE_WIDTH = 0.27;
+
     private ?Closure $header_closure = null;
 
     private ?Closure $footer_closure = null;
@@ -86,7 +92,8 @@ class TCPDF extends BaseTcpdf
         string $orientation = 'P',
         string $unit = 'mm',
         string $format = 'A4',
-        array $extraAllowedPaths = [],
+        /** @var array<string> */
+        private readonly array $extraAllowedPaths = [],
     ) {
         $orientation = strtoupper($orientation);
         if ('P' !== $orientation && 'L' !== $orientation) {
@@ -373,6 +380,33 @@ class TCPDF extends BaseTcpdf
     }
 
     /**
+     * Draw only the four corners of a rectangle.
+     *
+     * The mark used on payment slips to frame an area that is to be filled in by hand.
+     */
+    public function drawCornerRect(float $x, float $y, float $width, float $height, float $lineWidth = self::CORNER_RECT_LINE_WIDTH): void
+    {
+        $dx = 3;
+        $dy = 2;
+
+        // tl
+        $this->drawLine($x, $y, $x + $dx, $y, $lineWidth);
+        $this->drawLine($x, $y, $x, $y + $dy, $lineWidth);
+
+        // tr
+        $this->drawLine($x + $width - $dx, $y, $x + $width, $y, $lineWidth);
+        $this->drawLine($x + $width, $y, $x + $width, $y + $dy, $lineWidth);
+
+        // bl
+        $this->drawLine($x, $y + $height, $x + $dx, $y + $height, $lineWidth);
+        $this->drawLine($x, $y + $height - $dy, $x, $y + $height, $lineWidth);
+
+        // br
+        $this->drawLine($x + $width - $dx, $y + $height, $x + $width, $y + $height, $lineWidth);
+        $this->drawLine($x + $width, $y + $height - $dy, $x + $width, $y + $height, $lineWidth);
+    }
+
+    /**
      * Set the colour used for text and fills.
      *
      * Accepts any notation understood by `tc-lib-color`, e.g. 'black', '#333333',
@@ -426,18 +460,25 @@ class TCPDF extends BaseTcpdf
     /**
      * Height in millimetres that the given HTML occupies at the given width.
      *
+     * The result follows the currently selected font: select the same face and size the
+     * content will be drawn at, or the measurement does not describe it.
+     *
      * Rendered off-page onto a throwaway page so nothing is emitted into the document.
      */
     public function measureHtmlHeight(string $html, float $width): float
     {
-        $probe = clone $this;
-        $page = $probe->addPage();
-        $top = 0.0;
+        // $this->unit is the engine's own property, set by the parent constructor.
+        // A separate document, not `clone $this`: cloning is shallow, so the probe would
+        // share this document's page collection and every measurement would leave a blank
+        // page behind. The probe mirrors the settings that affect layout - format,
+        // orientation, unit, the selected font - and nothing else.
+        $probe = new self($this->defaultOrientation, $this->unit, $this->defaultFormat, $this->extraAllowedPaths);
+        $probe->addPage();
+        $probe->setFont($this->currentFont['family'], $this->currentFont['style'], $this->currentFont['size']);
 
+        $top = 0.0;
         $probe->getHTMLCell($html, 0, $top, $width, 0);
         $box = $probe->getLastBBox();
-
-        unset($page);
 
         return max(0.0, ($box['y'] + $box['h']) - $top);
     }
@@ -597,10 +638,8 @@ class TCPDF extends BaseTcpdf
         bool $use_optional_page_break = true,
     ): void {
         if ($use_optional_page_break) {
-            // the payment part occupies the bottom 105 mm of the page
-            $MIN_HEIGHT_FOR_ESR_FOOTER = 110;
-
-            if ($this->getPageHeight() < $MIN_HEIGHT_FOR_ESR_FOOTER) {
+            // the bill occupies the bottom 105 mm of the page, plus a little clearance
+            if ($this->getPageHeight() < EsrLayout::PART_HEIGHT + 5) {
                 $this->addPage();
             }
         }
@@ -697,38 +736,19 @@ class TCPDF extends BaseTcpdf
     /**
      * Typed, DTO-based variant of {@see addQrCodeEsrFooter()}.
      *
-     * Delegates to the positional method (the rendering core); value objects are
-     * just unpacked here. Country codes are validated by the Address constructor.
+     * Goes straight to `PDFHelper::addEsrPayment()`, which is the DTO rendering path -
+     * the value objects are not unpacked into positional arguments on the way.
      */
     public function addEsrPaymentFooter(EsrPayment $payment, Address $recipient, Address $sender, bool $use_optional_page_break = true): void
     {
-        $this->addQrCodeEsrFooter(
-            $payment->mode,
-            $recipient->name,
-            $recipient->addressLine1,
-            $recipient->addressLine2,
-            $recipient->street,
-            $recipient->buildingNumber,
-            $recipient->postalCode,
-            $recipient->city,
-            $recipient->countryCode,
-            $sender->name,
-            $sender->addressLine1,
-            $sender->addressLine2,
-            $sender->street,
-            $sender->buildingNumber,
-            $sender->postalCode,
-            $sender->city,
-            $sender->countryCode,
-            $payment->qrIban,
-            $payment->iban,
-            $payment->amount,
-            $payment->reference,
-            $payment->subject,
-            $payment->assetSchere,
-            $payment->assetKreuz,
-            $use_optional_page_break,
-        );
+        if ($use_optional_page_break) {
+            // the bill occupies the bottom 105 mm of the page, plus a little clearance
+            if ($this->getPageHeight() < EsrLayout::PART_HEIGHT + 5) {
+                $this->addPage();
+            }
+        }
+
+        PDFHelper::addEsrPayment($this, $payment, $recipient, $sender);
     }
 
     /**
@@ -736,31 +756,8 @@ class TCPDF extends BaseTcpdf
      */
     public function addEsrPaymentPage(EsrPayment $payment, Address $recipient, Address $sender): void
     {
-        $this->addQrCodeEsrPage(
-            $payment->mode,
-            $recipient->name,
-            $recipient->addressLine1,
-            $recipient->addressLine2,
-            $recipient->street,
-            $recipient->buildingNumber,
-            $recipient->postalCode,
-            $recipient->city,
-            $recipient->countryCode,
-            $sender->name,
-            $sender->addressLine1,
-            $sender->addressLine2,
-            $sender->street,
-            $sender->buildingNumber,
-            $sender->postalCode,
-            $sender->city,
-            $sender->countryCode,
-            $payment->qrIban,
-            $payment->iban,
-            $payment->amount,
-            $payment->reference,
-            $payment->subject,
-            $payment->assetSchere,
-            $payment->assetKreuz,
-        );
+        $this->addPage();
+
+        $this->addEsrPaymentFooter($payment, $recipient, $sender, false);
     }
 }

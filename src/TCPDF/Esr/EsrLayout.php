@@ -1,0 +1,195 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the TCPDF bundle package.
+ *
+ * (c) Jonas Hauser <symfony@jonasarts.com>
+ *
+ * This source file is subject to the MIT license that is bundled
+ * with this source code in the file LICENSE.
+ */
+
+namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
+
+/**
+ * The fixed millimetre geometry and type sizes of the Swiss QR-bill.
+ *
+ * These are not tuning knobs: the payment part, the receipt, the QR code and the
+ * corner-marked fill-in fields are prescribed by the QR-bill implementation guidelines,
+ * and a bank may reject a bill that deviates. The values are collected here so the
+ * rendering code reads as layout rather than as arithmetic.
+ *
+ * The bill occupies the bottom 105 mm of an A4 page: a 62 mm receipt on the left, a
+ * 148 mm payment part on the right.
+ */
+abstract class EsrLayout
+{
+    // region page and parts
+
+    public const float A4_WIDTH = 210.0;
+
+    public const float A4_HEIGHT = 297.0;
+
+    /**
+     * Height of the whole bill, measured up from the bottom edge of the page.
+     */
+    public const float PART_HEIGHT = 105.0;
+
+    public const float RECEIPT_WIDTH = 62.0;
+
+    public const float PAYMENT_WIDTH = self::A4_WIDTH - self::RECEIPT_WIDTH;
+
+    /**
+     * Y of the horizontal fold line - where the bill starts.
+     */
+    public const float TOP = self::A4_HEIGHT - self::PART_HEIGHT;
+
+    /**
+     * Inner margin of both parts.
+     */
+    public const float MARGIN = 5.0;
+
+    /**
+     * Left and right print border of the page (margin plus 2 mm).
+     */
+    public const float OUTER_BORDER = 7.0;
+
+    // endregion
+
+    // region content columns
+
+    /**
+     * Usable width of the receipt column.
+     */
+    public const float RECEIPT_CONTENT_WIDTH = self::RECEIPT_WIDTH - self::MARGIN - self::OUTER_BORDER;
+
+    /**
+     * Height reserved for the receipt's information block. Mirrors the vertical rhythm of
+     * the payment part (QR code plus the margin above and below it) - the receipt has no
+     * QR code of its own, so this is stated as its own value.
+     */
+    public const float RECEIPT_INFO_HEIGHT = 56.0;
+
+    /**
+     * X of the information column in the payment part - right of the QR code.
+     */
+    public const float PAYMENT_INFO_X = self::RECEIPT_WIDTH + self::MARGIN + self::QR_SIZE + self::MARGIN;
+
+    public const float PAYMENT_INFO_WIDTH = self::A4_WIDTH - self::PAYMENT_INFO_X - self::OUTER_BORDER;
+
+    /**
+     * Height available for the payment part's information block: everything above the
+     * amount row.
+     */
+    public const float PAYMENT_INFO_HEIGHT = self::PART_HEIGHT - 2 * self::MARGIN - self::AMOUNT_ROW_HEIGHT;
+
+    public const float AMOUNT_ROW_HEIGHT = 19.0;
+
+    // endregion
+
+    // region QR code
+
+    public const float QR_SIZE = 46.0;
+
+    /**
+     * The Swiss cross, centred on the QR code.
+     */
+    public const float CROSS_SIZE = 7.0;
+
+    /**
+     * Width of the scissors glyph, which sits directly above the fold line.
+     */
+    public const float SCISSORS_SIZE = 5.0;
+
+    // endregion
+
+    // region rows
+
+    /**
+     * Height of a single label or value row.
+     */
+    public const float LABEL_HEIGHT = 4.0;
+
+    /**
+     * Vertical step from a label to the value below it.
+     */
+    public const float ROW_HEIGHT = 5.0;
+
+    /**
+     * Vertical step past a part title.
+     */
+    public const float TITLE_HEIGHT = 5.0;
+
+    /**
+     * Width of the "CHF" currency column.
+     */
+    public const float CURRENCY_COLUMN_WIDTH = 10.0;
+
+    /**
+     * Width of the printed amount column.
+     */
+    public const float AMOUNT_COLUMN_WIDTH = 30.0;
+
+    /**
+     * X of the amount column in the receipt.
+     */
+    public const float RECEIPT_AMOUNT_X = self::RECEIPT_WIDTH - self::MARGIN - self::AMOUNT_COLUMN_WIDTH;
+
+    /**
+     * Height of the right-aligned "Annahmestelle" row.
+     */
+    public const float ACCEPTANCE_POINT_HEIGHT = 19.0;
+
+    // endregion
+
+    // region corner-marked fill-in fields
+
+    public const int RECEIPT_AMOUNT_BOX_WIDTH = 30;
+
+    public const int RECEIPT_AMOUNT_BOX_HEIGHT = 10;
+
+    public const int RECEIPT_PAYER_BOX_WIDTH = 52;
+
+    public const int RECEIPT_PAYER_BOX_HEIGHT = 20;
+
+    public const int PAYMENT_AMOUNT_BOX_WIDTH = 40;
+
+    public const int PAYMENT_AMOUNT_BOX_HEIGHT = 15;
+
+    public const int PAYMENT_PAYER_BOX_WIDTH = 65;
+
+    public const int PAYMENT_PAYER_BOX_HEIGHT = 25;
+
+    // endregion
+
+    // region type sizes
+
+    public const float FONT_SIZE_TITLE = 11.0;
+
+    /**
+     * Body text. The receipt is set one point smaller than the payment part.
+     */
+    public const float FONT_SIZE_PAYMENT = 9.0;
+
+    public const float FONT_SIZE_RECEIPT = self::FONT_SIZE_PAYMENT - 1;
+
+    /**
+     * The bold "Währung / Betrag" style labels, again one point smaller in the receipt.
+     */
+    public const float FONT_SIZE_PAYMENT_LABEL = 7.0;
+
+    public const float FONT_SIZE_RECEIPT_LABEL = self::FONT_SIZE_PAYMENT_LABEL - 1;
+
+    /**
+     * Headings inside the printed information blocks. Stated separately from the label
+     * sizes above: they happen to match today, but they are set in HTML rather than
+     * selected on the document, and nothing ties the two together.
+     */
+    public const float FONT_SIZE_PAYMENT_HEADING = 7.0;
+
+    public const float FONT_SIZE_RECEIPT_HEADING = 6.0;
+
+    // endregion
+}

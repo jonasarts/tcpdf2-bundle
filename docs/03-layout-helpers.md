@@ -46,7 +46,13 @@ For window envelopes and Pingen layouts:
 
 The exact millimetre coordinates are locked by `tests/Unit/AddressBoxTest.php`.
 
-Typed variant (8.0):
+`TCPDF\Layout\AddressBoxFormat` is the enum behind them — its case values are the format
+strings `addAddressBox()` accepts, and `area()` returns the envelope window (or, for the
+Pingen cases, the prescribed area) as a `Rect`. With `debug: true` that area is outlined,
+which is what you hold against the envelope. `TCPDF\Layout\AddressBoxRenderer` does the
+placing.
+
+Typed variant:
 
 ```php
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
@@ -64,11 +70,28 @@ positional helpers remain available and unchanged.
 
 ## Swiss QR-bill (ESR)
 
-The positional renderer (`PDFHelper::addQrCodeEsr()`, and the service-level
-`TCPDF::addQrCodeEsrFooter()` / `addQrCodeEsrPage()` with their page-break handling) is
-unchanged and remains the rendering core.
+The reference is the [Swiss Implementation Guidelines for the QR-bill](https://www.six-group.com/dam/download/banking-services/standardization/qr-bill/ig-qr-bill-v2.3-en.pdf)
+(SIX, version 2.3, in force since 21 November 2025). Field lengths, the permitted
+character set, the reference types and the payload's element list all come from chapter
+4.2.2 and Annex A there.
 
-Typed DTO API (8.0), a thin adapter over the positional core:
+> **Note on the combined address type.** Version 2.3 removed the option for combined
+> address fields; the standard now defines only the structured address `"S"`.
+> `EsrMode::MODE_K` and `Address::combined()` still work in this bundle but no longer
+> produce a conforming bill. Prefer `Address::structured()` for new code.
+>
+> The third reference type `SCOR` (ISO 11649 Creditor Reference) is not implemented;
+> this bundle writes `QRR` with a QR-IBAN and `NON` otherwise.
+
+`TCPDF\Esr\EsrBillRenderer` is the rendering core. Both entry points reach it the same
+way: they build an `EsrBill` and hand it over.
+
+The positional API (`PDFHelper::addQrCodeEsr()`, and the service-level
+`TCPDF::addQrCodeEsrFooter()` / `addQrCodeEsrPage()` with their page-break handling) is
+unchanged, including its own country-code check, which only looks at the length.
+
+Typed DTO API, the direct path — `Address` validates the country code, so nothing is
+re-checked downstream:
 
 ```php
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
@@ -93,6 +116,36 @@ $pdf->addEsrPaymentPage($payment, $recipient, $sender);
 Use `Address::combined($name, $line1, $line2, $cc)` for mode K (free-form address lines)
 and `Address::structured(...)` for mode S (street/building/postal/city). The country code
 is validated (ISO-3166 alpha-2) by the `Address` constructor.
+
+Party names are trimmed; a payer whose name is empty (or only whitespace) turns the
+amount and address areas into corner-marked fields to be filled in by hand.
+
+### Data handling
+
+Three value objects sit behind the renderer. `TCPDF\Esr\EsrParty` holds one party —
+creditor or debtor — with every field already cut to the length the standard permits, and
+resolves the address lines for the selected mode. `EsrBill` normalises the rest of the
+bill once: which account is used (QR-IBAN when a reference is present, plain IBAN
+otherwise), the IBAN in groups of four, the reference in groups of five, the amount and
+the subject. `QrPayload` turns the two into the 34-line SPC payload.
+
+`EsrHtmlBlocks::receipt()` / `payment()` turn a bill into the printed information blocks.
+All dynamic values are HTML-escaped there; the QR payload, by contrast, is plain text and
+is deliberately never escaped.
+
+You do not need any of them to render a bill — `addQrCodeEsr()` and the DTO API build them
+for you — but `QrPayload::build()` is useful to obtain the payload without drawing
+anything.
+
+### Geometry
+
+`TCPDF\Esr\EsrLayout` holds the prescribed millimetre geometry and type sizes as named
+constants — page and part dimensions (`A4_WIDTH`, `PART_HEIGHT`, `RECEIPT_WIDTH`,
+`PAYMENT_WIDTH`, `TOP`), the QR code and Swiss cross (`QR_SIZE`, `CROSS_SIZE`), the
+content columns (`RECEIPT_CONTENT_WIDTH`, `PAYMENT_INFO_X`, `PAYMENT_INFO_WIDTH`) and the
+corner-marked fill-in fields. These follow the QR-bill implementation guidelines and are
+not tuning knobs; a bank may reject a bill that deviates. Read them if you place your own
+content around the bill.
 
 ### Assets
 

@@ -7,6 +7,84 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `TCPDF\Layout\AddressBoxFormat` and `AddressBoxRenderer`. The enum carries each
+  format's millimetre area and whether it is an envelope window the bundle lays out or an
+  area prescribed by a print service; the renderer does the placing. The five positional
+  helpers are shims over it, and `AddressBoxOptions::fromLegacyArray()` converts their
+  `?array $pp` / `bool $debug` pair.
+- `TCPDF\Esr\EsrBillRenderer` is the rendering core, split into the receipt and the
+  payment part. `PDFHelper::addQrCodeEsr()` is now a shim over it: it resolves the mode,
+  applies its own country-code check and builds the value objects.
+- `TCPDF::drawCornerRect()` — the corner marks framing a fill-in area, as a drawing
+  primitive next to `drawRect()`. `PDFHelper::drawCornerRect()` forwards to it and stays.
+- `TCPDF\Esr\EsrHtmlBlocks` renders the printed information blocks. The receipt and the
+  payment part showed the same content through ~85 lines of copy-paste; one definition now
+  serves both, parameterised by heading size and whether the subject is included.
+- `TCPDF\Esr\EsrParty`, `EsrBill` and `QrPayload` carry the QR-bill's data handling.
+  `EsrParty` holds one party with its fields cut to the permitted lengths and resolves the
+  address lines per mode; `EsrBill` normalises account, reference, amount and subject once;
+  `QrPayload` builds the 34-line SPC payload for both address types from a single
+  definition. `addQrCodeEsr()` no longer carries two dozen intermediate variables, and the
+  mode S/K branching went from five places to one. The payload is byte-identical.
+- `TCPDF\Esr\EsrLayout` collects the QR-bill's prescribed millimetre geometry and type
+  sizes (page and part dimensions, the QR code and Swiss cross, the corner-marked fill-in
+  fields, the column widths) as named constants. `addQrCodeEsr()` now reads as layout
+  instead of as arithmetic such as `46 + 5 + 5` or `$r_w - $p - $leftBorder`. Purely a
+  renaming of existing values — the rendered output is byte-identical.
+
+### Changed
+
+- **The DTO API is now the direct path, not an adapter.** `PDFHelper::addEsrPayment()` and
+  `TCPDF::addEsrPaymentFooter()` / `addEsrPaymentPage()` build the value objects and call
+  the renderer; they no longer unpack `Address` / `EsrPayment` into two dozen positional
+  arguments only to have the country codes validated a second time. The positional API is
+  unchanged, including its own weaker country-code check, which still accepts any
+  two-character code where `Address` requires two letters. Both paths are asserted to
+  draw identically.
+- Both party names are now trimmed before use. Only the payer's name was trimmed before,
+  so a creditor name with surrounding whitespace kept it — and lost that many characters
+  to the field limit. A whitespace-only payer name now correctly counts as absent and
+  yields the fill-in field.
+- The `style` attributes in the printed blocks are written consistently as
+  `font-size: 6pt`; three of the seven headings previously omitted the space. Rendering is
+  unaffected (verified: identical measured block heights before and after).
+
+### Fixed
+
+- **The reference line is now empty whenever the reference type is `NON`.** A reference of
+  the literal string `"0"` counted as absent — correctly, it is not a valid reference — but
+  was still written into the payload, which the standard forbids: "The element must not be
+  filled in for the reference type NON" (Implementation Guidelines 2.3, 4.2.2, `Ref`).
+- **Field truncation used three characters fewer than permitted.** `mb_strimwidth()`
+  already counts the ellipsis against its width argument, and the code subtracted it a
+  second time, so an over-long name was cut to 67 characters instead of the permitted 70
+  (likewise 13 instead of 16, and 32 instead of 35). Values that already fit were never
+  affected.
+- **`measureHtmlHeight()` appended a blank page to the document on every call.** It probed
+  on `clone $this`, but cloning is shallow, so the probe shared the document's page
+  collection. Every bill without a payer name measures twice, and therefore came out as a
+  three-page document instead of one. The measurement now runs on a separate document that
+  mirrors format, orientation, unit, allowed paths and the selected font.
+- The QR-bill receipt measured the **payment** block to decide where to place the
+  "payable by" fill-in box, so on a bill without a payer name the corner-marked box was
+  drawn too low — by ~15 mm once the bill also carried a reference and a subject. Each
+  part now measures its own block.
+- `PDFHelper::addAddressBoxC65()` drew the padded inner box as its debug frame, unlike the
+  C5 helpers, which outline the envelope window. It now outlines the window as well
+  (95 × 45 mm at 105/35). Debug output only; the address placement is unchanged.
+
+### Removed
+
+- The private `PDFHelper::getQrDataK()`. It became unreachable when the payload moved to
+  `QrPayload` and was only ever called through reflection from the test suite, which now
+  uses `QrPayload::build()` directly. The public `getQrDataS()` is unchanged.
+- The unreachable sender-line branch in `fillRectWithAddressBox()` and its
+  `COLOR_SENDER` constant. The `$sender` parameter was `null` at every call site, so no
+  caller could ever reach it. The franking header's sender line
+  (`AddressBoxOptions::$sender`) is a different feature and is unaffected.
+
 ## [8.1.0] - 2026-07-31
 
 First release of `jonasarts/tcpdf2-bundle`. The rendering engine moves from the

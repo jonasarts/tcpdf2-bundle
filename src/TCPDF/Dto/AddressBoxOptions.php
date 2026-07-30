@@ -28,6 +28,21 @@ final class AddressBoxOptions
     ) {
     }
 
+    /**
+     * Build options from the legacy "?array $pp / bool $debug" parameter pair that the
+     * positional address-box helpers still accept.
+     *
+     * @param array{pp?: string, sender?: string}|null $pp
+     */
+    public static function fromLegacyArray(?array $pp, bool $debug = false): self
+    {
+        if (null === $pp) {
+            return new self(debug: $debug);
+        }
+
+        return new self($pp['pp'] ?? '', $pp['sender'] ?? '', $debug);
+    }
+
     public function hasFrankingHeader(): bool
     {
         return null !== $this->pp || null !== $this->sender;
