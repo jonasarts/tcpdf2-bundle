@@ -25,7 +25,7 @@ use ReflectionClass;
 /**
  * TCPDF Service.
  *
- * Built on {@see \Com\Tecnick\Pdf\Tcpdf} (`tecnickcom/tc-lib-pdf`), the modern successor
+ * Built on {@see BaseTcpdf} (`tecnickcom/tc-lib-pdf`), the modern successor
  * of the legacy `tecnickcom/tcpdf` engine.
  *
  * Two things the upstream engine does not do for us are handled here:
@@ -33,8 +33,8 @@ use ReflectionClass;
  * - **Fonts.** tc-lib-pdf ships no font definitions; they are normally generated into
  *   `vendor/tecnickcom/tc-lib-pdf-font/target/fonts/` by a `make fonts` build step that a
  *   plain `composer install` never runs. This bundle carries the four Helvetica metrics it
- *   needs in `Resources/assets/fonts/` and resolves them by explicit file path, so no
- *   `K_PATH_FONTS` constant and no build step are required.
+ *   needs in `Resources/assets/fonts/` and points `K_PATH_FONTS` at them, so no build step
+ *   is required. An application that defines the constant first keeps full control.
  * - **The file sandbox.** tc-lib-pdf only reads local resources from an allowlist, which by
  *   default does not cover this bundle. The bundled QR-bill images and fonts are added to
  *   it in {@see buildAllowedPaths()}.
@@ -46,14 +46,16 @@ class TCPDF extends BaseTcpdf
      *
      * @var array<string, array{0: float, 1: float}>
      */
-    private const FORMATS = [
+    private const array FORMATS = [
         'A3' => [297.0, 420.0],
         'A4' => [210.0, 297.0],
         'A5' => [148.0, 210.0],
         'A6' => [105.0, 148.0],
     ];
 
-    private const DEFAULT_FONT_SIZE = 10.0;
+    private const string DEFAULT_FONT_FAMILY = 'helvetica';
+
+    private const float DEFAULT_FONT_SIZE = 10.0;
 
     private ?Closure $header_closure = null;
 
@@ -68,11 +70,7 @@ class TCPDF extends BaseTcpdf
      *
      * @var array{family: string, style: string, size: float}
      */
-    private array $currentFont = [
-        'family' => 'helvetica',
-        'style' => '',
-        'size' => self::DEFAULT_FONT_SIZE,
-    ];
+    private array $currentFont;
 
     /**
      * @param string        $orientation       'P' (portrait) or 'L' (landscape)
@@ -90,7 +88,7 @@ class TCPDF extends BaseTcpdf
         array $extraAllowedPaths = [],
     ) {
         $orientation = strtoupper($orientation);
-        if ($orientation !== 'P' && $orientation !== 'L') {
+        if ('P' !== $orientation && 'L' !== $orientation) {
             throw new InvalidArgumentException(sprintf('Unknown page orientation "%s", expected "P" or "L".', $orientation));
         }
 
@@ -102,7 +100,7 @@ class TCPDF extends BaseTcpdf
         $this->defaultOrientation = $orientation;
         $this->defaultFormat = $format;
 
-        self::registerFontPath();
+        $this->registerFontPath();
 
         // __construct($unit, $isunicode, $subsetfont, $compress, $mode, $objEncrypt, $fileOptions, $cache)
         parent::__construct(
@@ -112,10 +110,11 @@ class TCPDF extends BaseTcpdf
             true,
             '',
             null,
-            ['allowedPaths' => self::buildAllowedPaths($extraAllowedPaths)],
+            ['allowedPaths' => $this->buildAllowedPaths($extraAllowedPaths)],
         );
 
-        $this->setFont($this->currentFont['family'], $this->currentFont['style'], $this->currentFont['size']);
+        // must not read $this->currentFont here - it is only initialised by setFont() itself
+        $this->setFont(self::DEFAULT_FONT_FAMILY, '', self::DEFAULT_FONT_SIZE);
     }
 
     // region assets
@@ -125,7 +124,7 @@ class TCPDF extends BaseTcpdf
      */
     public static function assetsPath(): string
     {
-        return \dirname(__DIR__) . '/Resources/assets';
+        return \dirname(__DIR__).'/Resources/assets';
     }
 
     /**
@@ -133,7 +132,7 @@ class TCPDF extends BaseTcpdf
      */
     public static function fontsPath(): string
     {
-        return self::assetsPath() . '/fonts';
+        return self::assetsPath().'/fonts';
     }
 
     /**
@@ -141,7 +140,7 @@ class TCPDF extends BaseTcpdf
      */
     public static function imagesPath(): string
     {
-        return self::assetsPath() . '/images';
+        return self::assetsPath().'/images';
     }
 
     /**
@@ -155,10 +154,10 @@ class TCPDF extends BaseTcpdf
      * Defining it is therefore required, not merely convenient. An application that wants a
      * different font set only has to define the constant before the first PDF is built.
      */
-    private static function registerFontPath(): void
+    private function registerFontPath(): void
     {
         if (!\defined('K_PATH_FONTS')) {
-            \define('K_PATH_FONTS', self::fontsPath() . '/');
+            \define('K_PATH_FONTS', self::fontsPath().'/');
         }
     }
 
@@ -172,20 +171,20 @@ class TCPDF extends BaseTcpdf
      *
      * @return array<string>
      */
-    private static function buildAllowedPaths(array $extra = []): array
+    private function buildAllowedPaths(array $extra = []): array
     {
         $paths = [
             sys_get_temp_dir(),
             self::assetsPath(),
             // vendor/tecnickcom - keeps upstream-generated fonts usable as an alternative
-            \dirname((string) (new ReflectionClass(BaseTcpdf::class))->getFileName(), 3),
+            \dirname((string) new ReflectionClass(BaseTcpdf::class)->getFileName(), 3),
             ...$extra,
         ];
 
         $resolved = [];
         foreach ($paths as $path) {
             $real = realpath($path);
-            if ($real !== false) {
+            if (false !== $real) {
                 $resolved[] = $real;
             }
         }
@@ -205,11 +204,11 @@ class TCPDF extends BaseTcpdf
      *
      * @param string $style '', 'B', 'I' or 'BI'
      */
-    public function setFont(string $family = 'helvetica', string $style = '', float $size = self::DEFAULT_FONT_SIZE): void
+    public function setFont(string $family = self::DEFAULT_FONT_FAMILY, string $style = '', float $size = self::DEFAULT_FONT_SIZE): void
     {
         $this->currentFont = ['family' => $family, 'style' => $style, 'size' => $size];
 
-        $this->font->insert($this->pon, $family, $style, $size, null, null, self::resolveFontFile($family, $style));
+        $this->font->insert($this->pon, $family, $style, $size, null, null, $this->resolveFontFile($family, $style));
 
         // Selecting a font only updates the font stack. The engine writes the `Tf` operator
         // into the content stream when a page starts, so a mid-page switch has to emit it
@@ -235,16 +234,16 @@ class TCPDF extends BaseTcpdf
      * Returns an empty string for families this bundle does not carry, which makes the engine
      * fall back to its own lookup.
      */
-    private static function resolveFontFile(string $family, string $style): string
+    private function resolveFontFile(string $family, string $style): string
     {
         // 'helveticaB' is accepted for backwards compatibility with PDFHelper::FONT_BOLD
         $normalized = strtolower($family);
-        if (str_ends_with($normalized, 'b') && $normalized !== 'helvetica') {
+        if (str_ends_with($normalized, 'b') && 'helvetica' !== $normalized) {
             $normalized = substr($normalized, 0, -1);
             $style .= 'B';
         }
 
-        if ($normalized !== 'helvetica') {
+        if ('helvetica' !== $normalized) {
             return '';
         }
 
@@ -258,7 +257,7 @@ class TCPDF extends BaseTcpdf
             $suffix .= 'i';
         }
 
-        $file = self::fontsPath() . '/helvetica' . $suffix . '.json';
+        $file = self::fontsPath().'/helvetica'.$suffix.'.json';
 
         return is_file($file) ? $file : '';
     }
@@ -330,15 +329,61 @@ class TCPDF extends BaseTcpdf
     }
 
     /**
+     * Draw wrapped, multi-line text inside a box, without a cell border.
+     *
+     * The replacement for the legacy `MultiCell()`: line breaks in $text are honoured and long
+     * lines wrap at $width.
+     *
+     * @param string $halign    '', 'L', 'C', 'R' or 'J'
+     * @param string $valign    'T', 'M' or 'B'
+     * @param float  $lineSpace extra leading between lines, in the document unit
+     */
+    public function drawMultiCell(
+        string $text,
+        float $x,
+        float $y,
+        float $width,
+        float $height = 0,
+        string $halign = 'L',
+        string $valign = 'T',
+        float $lineSpace = 0,
+    ): void {
+        $this->addTextCell($text, -1, $x, $y, $width, $height, 0, $lineSpace, $valign, $halign, drawcell: false);
+    }
+
+    /**
+     * Draw a rectangle outline (the legacy `Rect()`, used for debug overlays).
+     */
+    public function drawRect(float $x, float $y, float $width, float $height, float $lineWidth = 0.25, string $color = 'black'): void
+    {
+        // unlike getLine(), getRect() takes one style per drawn side
+        $this->page->addContent($this->graph->getRect($x, $y, $width, $height, 'S', [[
+            'lineWidth' => $lineWidth,
+            'lineColor' => $color,
+        ]]));
+    }
+
+    /**
+     * Set the colour used for text and fills.
+     *
+     * Accepts any notation understood by `tc-lib-color`, e.g. 'black', '#333333',
+     * 'cmyk(0,0,0,80)' or 'rgb(0,0,0)'.
+     */
+    public function setTextColor(string $color = 'black'): void
+    {
+        $this->page->addContent($this->graph->getStyleCmd(['fillColor' => $color]));
+    }
+
+    /**
      * Place an image. Omitting the height keeps the source aspect ratio.
      *
      * @throws InvalidArgumentException if the file cannot be read or measured
      */
     public function drawImage(string $file, float $x, float $y, float $width, ?float $height = null): void
     {
-        if ($height === null) {
+        if (null === $height) {
             $size = @getimagesize($file);
-            if ($size === false) {
+            if (false === $size) {
                 throw new InvalidArgumentException(sprintf('Unable to read image dimensions from "%s".', $file));
             }
 
@@ -359,7 +404,7 @@ class TCPDF extends BaseTcpdf
     {
         // the barcode component sizes in whole units; the module rectangles it returns are
         // fractional and still span exactly $size
-        $barcode = $this->barcode->getBarcodeObj('QRCODE,' . $errorCorrection, $data, (int) round($size), (int) round($size), 'black');
+        $barcode = $this->barcode->getBarcodeObj('QRCODE,'.$errorCorrection, $data, (int) round($size), (int) round($size), 'black');
 
         $content = '';
         foreach ($barcode->getBarsArrayXYWH() as [$bx, $by, $bw, $bh]) {

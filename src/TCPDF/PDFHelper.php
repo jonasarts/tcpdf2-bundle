@@ -36,7 +36,21 @@ abstract class PDFHelper
     /**
      * Stroke width of the corner marks framing the "fill in by hand" boxes.
      */
-    private const CORNER_RECT_LINE_WIDTH = 0.27;
+    private const float CORNER_RECT_LINE_WIDTH = 0.27;
+
+    /**
+     * Extra leading between address lines.
+     *
+     * Replaces the legacy `setCellHeightRatio(1.25)`, which scaled the line height by a factor;
+     * the engine takes an absolute amount instead. At 11pt (~3.9 mm) a factor of 1.25 adds
+     * roughly one millimetre.
+     */
+    private const float ADDRESS_LINE_SPACE = 1.0;
+
+    /**
+     * Greyed-out colour of the small sender line above the recipient address.
+     */
+    private const string COLOR_SENDER = 'cmyk(0,0,0,80)';
 
     public static function addDebugGrid(TCPDF &$pdf): void
     {
@@ -44,7 +58,7 @@ abstract class PDFHelper
         $rect = new Rect(0, 0, 10, 10);
 
         while ($rect->x < $pdf->getPageWidth()) {
-            $pdf->Rect($rect->x, $rect->y, $rect->width, $rect->height);
+            $pdf->drawRect($rect->x, $rect->y, $rect->width, $rect->height);
 
             $rect->x += $rect->width;
         }
@@ -53,19 +67,25 @@ abstract class PDFHelper
         $rect->x = 0;
 
         while ($rect->y < $pdf->getPageHeight()) {
-            $pdf->Rect($rect->x, $rect->y, $rect->width, $rect->height);
+            $pdf->drawRect($rect->x, $rect->y, $rect->width, $rect->height);
 
             $rect->y += $rect->height;
         }
     }
 
+    /**
+     * Pre-register the fonts this helper uses.
+     *
+     * The engine has no separate "add font" step any more - a font is resolved and registered
+     * when it is selected. Selecting each one here keeps the call meaningful (it surfaces a
+     * missing definition file up front instead of mid-render) and leaves the regular face
+     * active, as before.
+     */
     public static function addDefaultFonts(TCPDF $pdf): void
     {
-        // AddFont( $family, $style = '', $fontfile = '', $subset = 'default' )
-
-        $pdf->AddFont(self::FONT_LIGHT, '');
-        $pdf->AddFont(self::FONT_REGULAR, '');
-        $pdf->AddFont(self::FONT_BOLD, 'B');
+        $pdf->setFont(self::FONT_BOLD, 'B', 10);
+        $pdf->setFont(self::FONT_REGULAR, '', 10);
+        $pdf->setFont(self::FONT_LIGHT, '', 10);
     }
 
     /**
@@ -91,7 +111,7 @@ abstract class PDFHelper
         self::fillRectWithAddressBox($pdf, $rectWithPadding, $address, null, $pp);
 
         if ($debug) {
-            $pdf->Rect($rect->x, $rect->y, $rect->width, $rect->height);
+            $pdf->drawRect($rect->x, $rect->y, $rect->width, $rect->height);
         }
     }
 
@@ -122,15 +142,11 @@ abstract class PDFHelper
         $w -= ($p + $pl);
         $h -= (2 * $p); // = 25.5
 
-        $pdf->setCellHeightRatio(1.25);
-
-        $pdf->SetFont(self::FONT_LIGHT, '', 11);
-        $pdf->MultiCell($w, $h, $address, 0, 'L', false, 1, $x, $y);
-
-        $pdf->setCellHeightRatio(1);
+        $pdf->setFont(self::FONT_LIGHT, '', 11);
+        $pdf->drawMultiCell($address, $x, $y, $w, $h, 'L', 'T', self::ADDRESS_LINE_SPACE);
 
         if ($debug) {
-            $pdf->Rect($x, $y, $w, $h);
+            $pdf->drawRect($x, $y, $w, $h);
         }
     }
 
@@ -156,7 +172,7 @@ abstract class PDFHelper
         self::fillRectWithAddressBox($pdf, $rectWithPadding, $address, null, $pp);
 
         if ($debug) {
-            $pdf->Rect($rect->x, $rect->y, $rect->width, $rect->height);
+            $pdf->drawRect($rect->x, $rect->y, $rect->width, $rect->height);
         }
     }
 
@@ -187,15 +203,11 @@ abstract class PDFHelper
         $w -= ($p + $pl); // = 85.5
         $h -= (2 * $p); // = 25.5
 
-        $pdf->setCellHeightRatio(1.25);
-
-        $pdf->SetFont(self::FONT_LIGHT, '', 11);
-        $pdf->MultiCell($w, $h, $address, 0, 'L', false, 1, $x, $y);
-
-        $pdf->setCellHeightRatio(1);
+        $pdf->setFont(self::FONT_LIGHT, '', 11);
+        $pdf->drawMultiCell($address, $x, $y, $w, $h, 'L', 'T', self::ADDRESS_LINE_SPACE);
 
         if ($debug) {
-            $pdf->Rect($x, $y, $w, $h);
+            $pdf->drawRect($x, $y, $w, $h);
         }
     }
 
@@ -220,7 +232,7 @@ abstract class PDFHelper
         self::fillRectWithAddressBox($pdf, $rect, $address, null, $pp);
 
         if ($debug) {
-            $pdf->Rect($rect->x, $rect->y, $rect->width, $rect->height);
+            $pdf->drawRect($rect->x, $rect->y, $rect->width, $rect->height);
         }
     }
 
@@ -231,61 +243,47 @@ abstract class PDFHelper
      */
     private static function fillRectWithAddressBox(TCPDF $pdf, Rect $rect, string $address, ?string $sender = null, ?array $pp = null): void
     {
-        $style = ['width' => 0.25, 'color' => [0, 0, 0, 100]];
-        $pdf->setCellHeightRatio(1.25);
-        $pdf->setCellPadding(0);
-
         $offset_y = 0;
 
         if (is_array($pp)) {
-            $pdf->Line($rect->x, $rect->y + 5, $rect->x + $rect->width, $rect->y + 5, $style);
+            $pdf->drawLine($rect->x, $rect->y + 5, $rect->x + $rect->width, $rect->y + 5, 0.25);
 
-            $pdf->SetFont(self::FONT_BOLD, size: 11);
-            $pdf->MultiCell(9, 5, $pp['pp'], 0, Align::LEFT->value, false, 0, $rect->x, $rect->y, true, 0, false, true, 5, VAlign::BOTTOM->value);
-            $pdf->SetFont(self::FONT_LIGHT, size: 9);
-            $pdf->MultiCell($rect->width - 9 - 21, 5, $pp['sender'], 0, Align::LEFT->value, false, 0, $rect->x + 9, $rect->y, true, 0, false, true, 5, VAlign::BOTTOM->value);
-            $pdf->MultiCell(21, 5, 'POST CH AG', 0, Align::RIGHT->value, false, 0, $rect->x + $rect->width - 21, $rect->y, true, 0, false, true, 5, VAlign::BOTTOM->value);
-
-            $offset_y += 5 + 3;
-        } else {
-            $offset_y += 5 + 3;
+            $pdf->setFont(self::FONT_BOLD, '', 11);
+            $pdf->drawMultiCell($pp['pp'], $rect->x, $rect->y, 9, 5, Align::LEFT->value, VAlign::BOTTOM->value, self::ADDRESS_LINE_SPACE);
+            $pdf->setFont(self::FONT_LIGHT, '', 9);
+            $pdf->drawMultiCell($pp['sender'], $rect->x + 9, $rect->y, $rect->width - 9 - 21, 5, Align::LEFT->value, VAlign::BOTTOM->value, self::ADDRESS_LINE_SPACE);
+            $pdf->drawMultiCell('POST CH AG', $rect->x + $rect->width - 21, $rect->y, 21, 5, Align::RIGHT->value, VAlign::BOTTOM->value, self::ADDRESS_LINE_SPACE);
         }
+
+        $offset_y += 5 + 3;
 
         // recipient
         $a = explode("\n", $address);
 
         $txt = array_shift($a);
 
-        $pdf->SetFont(self::FONT_LIGHT, size: 11);
-        $pdf->SetTextColor(0, 0, 0, 100);
-        $pdf->MultiCell($rect->width, 5, $txt, 0, Align::LEFT->value, false, 1, $rect->x, $rect->y + $offset_y);
+        $pdf->setFont(self::FONT_LIGHT, '', 11);
+        $pdf->setTextColor('black');
+        $pdf->drawMultiCell($txt, $rect->x, $rect->y + $offset_y, $rect->width, 5, Align::LEFT->value, VAlign::TOP->value, self::ADDRESS_LINE_SPACE);
 
         $offset_y += 5;
 
         $txt = implode("\n", $a);
 
-        $pdf->SetFont(self::FONT_LIGHT, size: 11);
-        $pdf->MultiCell($rect->width, $rect->height, $txt, 0, Align::LEFT->value, false, 1, $rect->x, $rect->y + $offset_y);
+        $pdf->drawMultiCell($txt, $rect->x, $rect->y + $offset_y, $rect->width, $rect->height, Align::LEFT->value, VAlign::TOP->value, self::ADDRESS_LINE_SPACE);
 
         // sender
         if (!in_array($sender, [null, '', '0'], true)) {
             $sender_field_height = 5;
+            $sender_y = $rect->y + $rect->height - $sender_field_height;
 
-            $pdf->SetFont(self::FONT_LIGHT, size: 9);
-            $pdf->SetTextColor(0, 0, 0, 80);
-            $txt = $sender;
-            $pdf->MultiCell($rect->width, $sender_field_height, $txt, 0, Align::LEFT->value, false, 1, $rect->x, $rect->y + $rect->height - $sender_field_height);
-            $style = ['width' => 0.1, 'color' => [0, 0, 0, 80]];
-            $pdf->Line(
-                $rect->x,
-                $rect->y + $rect->height - $sender_field_height,
-                $rect->x + $rect->width,
-                $rect->y + $rect->height - $sender_field_height,
-                $style
-            );
+            $pdf->setFont(self::FONT_LIGHT, '', 9);
+            $pdf->setTextColor(self::COLOR_SENDER);
+            $pdf->drawMultiCell($sender, $rect->x, $sender_y, $rect->width, $sender_field_height, Align::LEFT->value, VAlign::TOP->value, self::ADDRESS_LINE_SPACE);
+            $pdf->drawLine($rect->x, $sender_y, $rect->x + $rect->width, $sender_y, 0.1, self::COLOR_SENDER);
+
+            $pdf->setTextColor('black');
         }
-
-        $pdf->setCellHeightRatio(1);
     }
 
     public static function drawCornerRect(TCPDF $pdf, float $x, float $y, int $w, int $h, float $lineWidth = self::CORNER_RECT_LINE_WIDTH): void
