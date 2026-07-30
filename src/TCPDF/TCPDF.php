@@ -14,72 +14,320 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF;
 
 use Closure;
+use Com\Tecnick\Pdf\Tcpdf as BaseTcpdf;
 use InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use Override;
+use ReflectionClass;
 
 /**
  * TCPDF Service.
+ *
+ * Built on {@see \Com\Tecnick\Pdf\Tcpdf} (`tecnickcom/tc-lib-pdf`), the modern successor
+ * of the legacy `tecnickcom/tcpdf` engine.
+ *
+ * Two things the upstream engine does not do for us are handled here:
+ *
+ * - **Fonts.** tc-lib-pdf ships no font definitions; they are normally generated into
+ *   `vendor/tecnickcom/tc-lib-pdf-font/target/fonts/` by a `make fonts` build step that a
+ *   plain `composer install` never runs. This bundle carries the four Helvetica metrics it
+ *   needs in `Resources/assets/fonts/` and resolves them by explicit file path, so no
+ *   `K_PATH_FONTS` constant and no build step are required.
+ * - **The file sandbox.** tc-lib-pdf only reads local resources from an allowlist, which by
+ *   default does not cover this bundle. The bundled QR-bill images and fonts are added to
+ *   it in {@see buildAllowedPaths()}.
  */
-class TCPDF extends \TCPDF
+class TCPDF extends BaseTcpdf
 {
+    /**
+     * Page formats in millimetres, keyed by name.
+     *
+     * @var array<string, array{0: float, 1: float}>
+     */
+    private const FORMATS = [
+        'A3' => [297.0, 420.0],
+        'A4' => [210.0, 297.0],
+        'A5' => [148.0, 210.0],
+        'A6' => [105.0, 148.0],
+    ];
+
+    private const DEFAULT_FONT_SIZE = 10.0;
+
     private ?Closure $header_closure = null;
 
     private ?Closure $footer_closure = null;
 
-    public function __construct(string $orientation = 'P', string $unit = 'mm', string $format = 'A4')
-    {
-        // construct the TCPDF class
-        // __construct($orientation='P', $unit='mm', $format='A4', $unicode=true, $encoding='UTF-8', $diskcache=false, $pdfa=false)
+    private readonly string $defaultOrientation;
 
-        // parent::__construct(PDF_PAGE_ORIENTATION, PDF_UNIT, PDF_PAGE_FORMAT, true, 'UTF-8', false);
+    private readonly string $defaultFormat;
 
-        parent::__construct($orientation, $unit, $format, true, 'UTF-8', false);
-    }
+    /**
+     * Current font family/style/size, re-applied when a new page starts.
+     *
+     * @var array{family: string, style: string, size: float}
+     */
+    private array $currentFont = [
+        'family' => 'helvetica',
+        'style' => '',
+        'size' => self::DEFAULT_FONT_SIZE,
+    ];
 
-    // region header & footer
-
-    // Page header
-    #[Override]
-    public function Header(): void
-    {
-        if ($this->header_closure instanceof Closure) {
-            $this->header_closure->call($this);
+    /**
+     * @param string        $orientation       'P' (portrait) or 'L' (landscape)
+     * @param string        $unit              measurement unit, 'mm' by default
+     * @param string        $format            page format name, see {@see FORMATS}
+     * @param array<string> $extraAllowedPaths additional trusted directories for local
+     *                                         images, fonts and imported PDFs
+     *
+     * @throws InvalidArgumentException if $format or $orientation is unknown
+     */
+    public function __construct(
+        string $orientation = 'P',
+        string $unit = 'mm',
+        string $format = 'A4',
+        array $extraAllowedPaths = [],
+    ) {
+        $orientation = strtoupper($orientation);
+        if ($orientation !== 'P' && $orientation !== 'L') {
+            throw new InvalidArgumentException(sprintf('Unknown page orientation "%s", expected "P" or "L".', $orientation));
         }
-    }
 
-    // Page footer
-    #[Override]
-    public function Footer(): void
-    {
-        if ($this->footer_closure instanceof Closure) {
-            $this->footer_closure->call($this);
+        $format = strtoupper($format);
+        if (!isset(self::FORMATS[$format])) {
+            throw new InvalidArgumentException(sprintf('Unknown page format "%s", expected one of: %s.', $format, implode(', ', array_keys(self::FORMATS))));
         }
+
+        $this->defaultOrientation = $orientation;
+        $this->defaultFormat = $format;
+
+        // __construct($unit, $isunicode, $subsetfont, $compress, $mode, $objEncrypt, $fileOptions, $cache)
+        parent::__construct(
+            $unit,
+            true,
+            false,
+            true,
+            '',
+            null,
+            ['allowedPaths' => self::buildAllowedPaths($extraAllowedPaths)],
+        );
+
+        $this->setFont($this->currentFont['family'], $this->currentFont['style'], $this->currentFont['size']);
     }
 
-    public function registerHeader(Closure $closure): void
+    // region assets
+
+    /**
+     * Absolute path of the bundled asset directory.
+     */
+    public static function assetsPath(): string
     {
-        $this->header_closure = $closure;
+        return \dirname(__DIR__) . '/Resources/assets';
     }
 
-    public function registerFooter(Closure $closure): void
+    /**
+     * Absolute path of the bundled font definitions.
+     */
+    public static function fontsPath(): string
     {
-        $this->footer_closure = $closure;
+        return self::assetsPath() . '/fonts';
+    }
+
+    /**
+     * Absolute path of the bundled QR-bill images.
+     */
+    public static function imagesPath(): string
+    {
+        return self::assetsPath() . '/images';
+    }
+
+    /**
+     * Trusted directories for the engine's local-file sandbox.
+     *
+     * Passing `allowedPaths` replaces the engine defaults rather than extending them, so the
+     * upstream `vendor/tecnickcom/` tree and the system temp directory are re-added here.
+     *
+     * @param array<string> $extra
+     *
+     * @return array<string>
+     */
+    private static function buildAllowedPaths(array $extra = []): array
+    {
+        $paths = [
+            sys_get_temp_dir(),
+            self::assetsPath(),
+            // vendor/tecnickcom - keeps upstream-generated fonts usable as an alternative
+            \dirname((string) (new ReflectionClass(BaseTcpdf::class))->getFileName(), 3),
+            ...$extra,
+        ];
+
+        $resolved = [];
+        foreach ($paths as $path) {
+            $real = realpath($path);
+            if ($real !== false) {
+                $resolved[] = $real;
+            }
+        }
+
+        return array_values(array_unique($resolved));
     }
 
     // endregion
 
-    /* helpers */
+    // region fonts
 
     /**
-     * @return array<string, int|float>
+     * Select the current font.
+     *
+     * Bundled families are resolved to their definition file automatically; unknown families
+     * are passed through to the engine, which resolves them via `K_PATH_FONTS` as usual.
+     *
+     * @param string $style '', 'B', 'I' or 'BI'
      */
-    public function getTextColor(): array
+    public function setFont(string $family = 'helvetica', string $style = '', float $size = self::DEFAULT_FONT_SIZE): void
     {
-        return $this->fgcolor;
+        $this->currentFont = ['family' => $family, 'style' => $style, 'size' => $size];
+
+        $this->font->insert($this->pon, $family, $style, $size, null, null, self::resolveFontFile($family, $style));
     }
+
+    /**
+     * Current font family, style and size.
+     *
+     * @return array{family: string, style: string, size: float}
+     */
+    public function getFont(): array
+    {
+        return $this->currentFont;
+    }
+
+    /**
+     * Map a family/style pair onto a bundled definition file.
+     *
+     * Returns an empty string for families this bundle does not carry, which makes the engine
+     * fall back to its own lookup.
+     */
+    private static function resolveFontFile(string $family, string $style): string
+    {
+        // 'helveticaB' is accepted for backwards compatibility with PDFHelper::FONT_BOLD
+        $normalized = strtolower($family);
+        if (str_ends_with($normalized, 'b') && $normalized !== 'helvetica') {
+            $normalized = substr($normalized, 0, -1);
+            $style .= 'B';
+        }
+
+        if ($normalized !== 'helvetica') {
+            return '';
+        }
+
+        $suffix = '';
+        $style = strtoupper($style);
+        if (str_contains($style, 'B')) {
+            $suffix .= 'b';
+        }
+
+        if (str_contains($style, 'I')) {
+            $suffix .= 'i';
+        }
+
+        $file = self::fontsPath() . '/helvetica' . $suffix . '.json';
+
+        return is_file($file) ? $file : '';
+    }
+
+    // endregion
+
+    // region pages
+
+    /**
+     * Add a page, defaulting to the format and orientation given to the constructor.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
+    #[Override]
+    public function addPage(array $data = []): array
+    {
+        $data['format'] ??= $this->defaultFormat;
+        $data['orientation'] ??= $this->defaultOrientation;
+
+        $page = parent::addPage($data);
+
+        // a new page resets the graphics state - restore the selected font
+        $this->setFont($this->currentFont['family'], $this->currentFont['style'], $this->currentFont['size']);
+
+        return $page;
+    }
+
+    /**
+     * Width of the current page in the document unit.
+     */
+    public function getPageWidth(int $pid = -1): float
+    {
+        return (float) $this->page->getPage($pid)['width'];
+    }
+
+    /**
+     * Height of the current page in the document unit.
+     */
+    public function getPageHeight(int $pid = -1): float
+    {
+        return (float) $this->page->getPage($pid)['height'];
+    }
+
+    // endregion
+
+    // region header & footer
+
+    /**
+     * Register a closure rendering the page header.
+     *
+     * The closure is bound to this instance and invoked for every page. It may draw directly
+     * (`$this->addTextCell(...)`) and/or return a PDF content string, which is appended to the
+     * page.
+     */
+    public function registerHeader(Closure $closure): void
+    {
+        $this->header_closure = $closure;
+        $this->enableDefaultPageContent();
+    }
+
+    /**
+     * Register a closure rendering the page footer. See {@see registerHeader()}.
+     */
+    public function registerFooter(Closure $closure): void
+    {
+        $this->footer_closure = $closure;
+        $this->enableDefaultPageContent();
+    }
+
+    /**
+     * Renders the registered header and footer closures onto every page.
+     *
+     * @return string PDF content
+     */
+    #[Override]
+    public function defaultPageContent(int $pid = -1): string
+    {
+        $content = '';
+
+        foreach ([$this->header_closure, $this->footer_closure] as $closure) {
+            if (!$closure instanceof Closure) {
+                continue;
+            }
+
+            $result = $closure->call($this, $pid);
+            if (\is_string($result)) {
+                $content .= $result;
+            }
+        }
+
+        return $content;
+    }
+
+    // endregion
 
     /* create 'paper' methods */
 
@@ -177,12 +425,11 @@ class TCPDF extends \TCPDF
         bool $use_optional_page_break = true,
     ): void {
         if ($use_optional_page_break) {
-            // page break ?
+            // the payment part occupies the bottom 105 mm of the page
             $MIN_HEIGHT_FOR_ESR_FOOTER = 110;
-            $remainingHeightOnPage = $this->getPageHeight() - $this->GetY();
 
-            if ($remainingHeightOnPage < $MIN_HEIGHT_FOR_ESR_FOOTER) {
-                $this->AddPage();
+            if ($this->getPageHeight() < $MIN_HEIGHT_FOR_ESR_FOOTER) {
+                $this->addPage();
             }
         }
 
@@ -244,8 +491,7 @@ class TCPDF extends \TCPDF
         ?string $asset_schere = null,
         ?string $asset_kreuz = null,
     ): void {
-        $this->AddPage();
-        $this->SetAutoPageBreak(false);
+        $this->addPage();
 
         $this->addQrCodeEsrFooter(
             $mode,
@@ -271,7 +517,8 @@ class TCPDF extends \TCPDF
             $reference,
             $subject,
             $asset_schere,
-            $asset_kreuz
+            $asset_kreuz,
+            false,
         );
     }
 
