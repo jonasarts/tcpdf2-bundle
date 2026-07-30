@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Integration;
 
+use Com\Tecnick\Pdf\Tcpdf as BaseTcpdf;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use jonasarts\Bundle\TCPDFBundle\Tests\TestKernel;
 use Override;
@@ -57,6 +58,6 @@ class TCPDFBundleTest extends KernelTestCase
         $pdf = self::getContainer()->get(TCPDF::class);
 
         $this->assertInstanceOf(TCPDF::class, $pdf);
-        $this->assertInstanceOf(\TCPDF::class, $pdf);
+        $this->assertInstanceOf(BaseTcpdf::class, $pdf);
     }
 }

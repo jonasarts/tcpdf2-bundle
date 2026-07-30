@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
+use Com\Tecnick\Pdf\Tcpdf as BaseTcpdf;
+use InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use PHPUnit\Framework\TestCase;
 
@@ -26,32 +28,101 @@ class TCPDFTest extends TestCase
         $pdf = new TCPDF();
 
         $this->assertInstanceOf(TCPDF::class, $pdf);
-        $this->assertInstanceOf(\TCPDF::class, $pdf);
+        $this->assertInstanceOf(BaseTcpdf::class, $pdf);
     }
 
-    public function testCall(): void
+    public function testStartsWithoutAPage(): void
     {
         $pdf = new TCPDF();
 
         $this->assertSame(0, $pdf->getNumPages());
     }
 
-    public function testGetTextColor(): void
+    public function testAddPageUsesTheConstructorFormat(): void
+    {
+        $pdf = new TCPDF('P', 'mm', 'A5');
+        $pdf->addPage();
+
+        $this->assertSame(1, $pdf->getNumPages());
+        $this->assertEqualsWithDelta(148.0, $pdf->getPageWidth(), 0.01);
+        $this->assertEqualsWithDelta(210.0, $pdf->getPageHeight(), 0.01);
+    }
+
+    public function testDefaultFontIsSelected(): void
     {
         $pdf = new TCPDF();
 
-        // default text color should be black
-        $color = $pdf->getTextColor();
-        $this->assertIsArray($color);
-        $this->assertEquals(0, $color['R']);
-        $this->assertEquals(0, $color['G']);
-        $this->assertEquals(0, $color['B']);
+        $this->assertSame(
+            ['family' => 'helvetica', 'style' => '', 'size' => 10.0],
+            $pdf->getFont(),
+        );
+    }
 
-        // change text color and verify
-        $pdf->SetTextColor(255, 128, 64);
-        $color = $pdf->getTextColor();
-        $this->assertEquals(255, $color['R']);
-        $this->assertEquals(128, $color['G']);
-        $this->assertEquals(64, $color['B']);
+    public function testSetFontIsRemembered(): void
+    {
+        $pdf = new TCPDF();
+        $pdf->addPage();
+
+        $pdf->setFont('helvetica', 'B', 12.5);
+
+        $this->assertSame(
+            ['family' => 'helvetica', 'style' => 'B', 'size' => 12.5],
+            $pdf->getFont(),
+        );
+    }
+
+    /**
+     * A new page resets the graphics state, so the selected font has to be re-applied.
+     */
+    public function testFontSurvivesAPageBreak(): void
+    {
+        $pdf = new TCPDF();
+        $pdf->addPage();
+        $pdf->setFont('helvetica', 'B', 12.5);
+
+        $pdf->addPage();
+
+        $this->assertSame(
+            ['family' => 'helvetica', 'style' => 'B', 'size' => 12.5],
+            $pdf->getFont(),
+        );
+    }
+
+    public function testRejectsUnknownOrientation(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown page orientation "X"');
+
+        new TCPDF('X');
+    }
+
+    public function testRejectsUnknownFormat(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown page format "A9"');
+
+        new TCPDF('P', 'mm', 'A9');
+    }
+
+    public function testProducesAPdf(): void
+    {
+        $pdf = new TCPDF();
+        $pdf->addPage();
+        $pdf->drawText('Grüezi', 20, 20, 50, 5);
+
+        $out = $pdf->getOutPDFString();
+
+        $this->assertStringStartsWith('%PDF-', $out);
+    }
+
+    /**
+     * The bundled Helvetica metrics must ship - without them nothing renders, and the
+     * upstream package only generates its own via a `make fonts` build step.
+     */
+    public function testBundledFontsArePresent(): void
+    {
+        foreach (['helvetica', 'helveticab', 'helveticai', 'helveticabi'] as $font) {
+            $this->assertFileExists(TCPDF::fontsPath().'/'.$font.'.json');
+        }
     }
 }

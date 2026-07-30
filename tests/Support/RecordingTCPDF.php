@@ -17,25 +17,73 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use Override;
 
 /**
- * Test double that records the geometry of every MultiCell() call instead of
+ * Test double that records the geometry of every drawMultiCell() call instead of
  * rendering it. Lets the address-box helpers be asserted on exact mm
  * coordinates without producing a PDF.
- *
- * The MultiCell signature mirrors TCPDF 6.x exactly so the override stays
- * compatible with the parent declaration.
  */
 final class RecordingTCPDF extends TCPDF
 {
     /**
-     * @var list<array{w: mixed, h: mixed, x: mixed, y: mixed}>
+     * @var list<array{w: float, h: float, x: float, y: float, text: string, halign: string, valign: string}>
      */
     public array $multiCellCalls = [];
 
-    #[Override]
-    public function MultiCell($w, $h, $txt, $border = 0, $align = 'J', $fill = false, $ln = 1, $x = '', $y = '', $reset = true, $stretch = 0, $ishtml = false, $autopadding = true, $maxh = 0, $valign = 'T', $fitcell = false)
-    {
-        $this->multiCellCalls[] = ['w' => $w, 'h' => $h, 'x' => $x, 'y' => $y];
+    /**
+     * @var list<array{x1: float, y1: float, x2: float, y2: float, width: float}>
+     */
+    public array $lineCalls = [];
 
-        return 1;
+    /**
+     * @var list<array{x: float, y: float, w: float, h: float}>
+     */
+    public array $rectCalls = [];
+
+    /**
+     * @var list<string>
+     */
+    public array $textColors = [];
+
+    #[Override]
+    public function drawMultiCell(
+        string $text,
+        float $x,
+        float $y,
+        float $width,
+        float $height = 0,
+        string $halign = 'L',
+        string $valign = 'T',
+        float $lineSpace = 0,
+    ): void {
+        $this->multiCellCalls[] = [
+            'w' => $width,
+            'h' => $height,
+            'x' => $x,
+            'y' => $y,
+            'text' => $text,
+            'halign' => $halign,
+            'valign' => $valign,
+        ];
+    }
+
+    #[Override]
+    public function drawLine(float $x1, float $y1, float $x2, float $y2, float $width = 0.25, string $color = 'black'): void
+    {
+        $this->lineCalls[] = ['x1' => $x1, 'y1' => $y1, 'x2' => $x2, 'y2' => $y2, 'width' => $width];
+    }
+
+    #[Override]
+    public function drawRect(float $x, float $y, float $width, float $height, float $lineWidth = 0.25, string $color = 'black'): void
+    {
+        $this->rectCalls[] = ['x' => $x, 'y' => $y, 'w' => $width, 'h' => $height];
+    }
+
+    /**
+     * Recorded rather than emitted - the helpers set colours before any page exists, and
+     * writing page content without a page throws.
+     */
+    #[Override]
+    public function setTextColor(string $color = 'black'): void
+    {
+        $this->textColors[] = $color;
     }
 }

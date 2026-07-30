@@ -21,6 +21,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use Override;
 use ReflectionClass;
+use ReflectionFunction;
 
 /**
  * TCPDF Service.
@@ -288,6 +289,14 @@ class TCPDF extends BaseTcpdf
     }
 
     /**
+     * Number of pages added so far.
+     */
+    public function getNumPages(): int
+    {
+        return \count($this->page->getPages());
+    }
+
+    /**
      * Width of the current page in the document unit.
      */
     public function getPageWidth(int $pid = -1): float
@@ -474,7 +483,14 @@ class TCPDF extends BaseTcpdf
                 continue;
             }
 
-            $result = $closure->call($this, $pid);
+            // A static closure cannot be bound - Closure::call() would fail on it. Coding
+            // standards mark every closure that does not mention $this as static
+            // (php-cs-fixer's static_lambda rule does), so such closures do reach us; they
+            // simply do not need the binding.
+            $result = new ReflectionFunction($closure)->isStatic()
+                ? $closure($pid)
+                : $closure->call($this, $pid);
+
             if (\is_string($result)) {
                 $content .= $result;
             }

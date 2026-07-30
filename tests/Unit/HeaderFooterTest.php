@@ -17,8 +17,9 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The Header()/Footer() overrides delegate to a registered closure, bound to
- * the PDF instance ($this inside the closure is the document).
+ * defaultPageContent() delegates to the registered header/footer closures, bound to
+ * the PDF instance ($this inside the closure is the document). The engine calls it for
+ * every page; the closures may draw directly and/or return PDF content.
  */
 class HeaderFooterTest extends TestCase
 {
@@ -31,7 +32,7 @@ class HeaderFooterTest extends TestCase
             $captured = $this;
         });
 
-        $pdf->Header();
+        $pdf->addPage();
 
         $this->assertSame($pdf, $captured);
     }
@@ -45,19 +46,55 @@ class HeaderFooterTest extends TestCase
             $captured = $this;
         });
 
-        $pdf->Footer();
+        $pdf->addPage();
 
         $this->assertSame($pdf, $captured);
     }
 
-    public function testHeaderWithoutClosureIsNoop(): void
+    public function testWithoutClosuresIsNoop(): void
     {
         $pdf = new TCPDF();
 
         // no closure registered -> must not error
-        $pdf->Header();
-        $pdf->Footer();
+        $this->assertSame('', $pdf->defaultPageContent());
 
-        $this->assertSame(0, $pdf->getNumPages());
+        $pdf->addPage();
+
+        $this->assertSame(1, $pdf->getNumPages());
+    }
+
+    /**
+     * A returned string is appended to the page content.
+     */
+    public function testReturnedContentIsEmitted(): void
+    {
+        $pdf = new TCPDF();
+        $pdf->registerHeader(fn (): string => $this->getTextCell('KOPF', -1, 20, 10, 60, 5));
+        $pdf->registerFooter(fn (): string => $this->getTextCell('FUSS', -1, 20, 280, 60, 5));
+
+        $pdf->addPage();
+        $pdf->addPage();
+
+        $this->assertStringStartsWith('%PDF-', $pdf->getOutPDFString());
+        $this->assertSame(2, $pdf->getNumPages());
+    }
+
+    /**
+     * The closures run for every page, not just the first.
+     */
+    public function testClosureRunsForEachPage(): void
+    {
+        $pdf = new TCPDF();
+
+        $calls = 0;
+        $pdf->registerHeader(static function () use (&$calls): void {
+            ++$calls;
+        });
+
+        $pdf->addPage();
+        $pdf->addPage();
+        $pdf->addPage();
+
+        $this->assertSame(3, $calls);
     }
 }
