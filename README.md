@@ -9,7 +9,7 @@ which stays on the legacy `tecnickcom/tcpdf` 6.x engine. This bundle is the
 migration target for [`tecnickcom/tc-lib-pdf`](https://github.com/tecnickcom/tc-lib-pdf),
 the modern successor of TCPDF. The PHP namespace is unchanged
 (`jonasarts\Bundle\TCPDFBundle\`), so the two packages cannot be installed
-side by side.
+side by side. Coming from `tcpdf-bundle`? See [UPGRADE.md](UPGRADE.md).
 
 [![Latest Stable Version](https://poser.pugx.org/jonasarts/tcpdf2-bundle/v)](https://packagist.org/packages/jonasarts/tcpdf2-bundle)
 [![Total Downloads](https://poser.pugx.org/jonasarts/tcpdf2-bundle/downloads)](https://packagist.org/packages/jonasarts/tcpdf2-bundle)
@@ -27,6 +27,7 @@ Documentation
 -------------
 
 * [Documentation index](docs/index.md)
+* [Upgrading from tcpdf-bundle](UPGRADE.md)
 * [Layout helpers & DTOs](docs/03-layout-helpers.md)
 * [Change log](CHANGELOG.md)
 

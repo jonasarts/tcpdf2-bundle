@@ -5,6 +5,7 @@ Installation
 ------------
 
 * [Setting up the bundle](01-install.md)
+* [Upgrading from tcpdf-bundle](../UPGRADE.md)
 
 Usage
 -----
