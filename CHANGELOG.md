@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [8.1.0] - 2026-07-30
+## [8.1.0] - 2026-07-31
 
 First release of `jonasarts/tcpdf2-bundle`. The rendering engine moves from the
 deprecated `tecnickcom/tcpdf` to its modern successor `tecnickcom/tc-lib-pdf`.
