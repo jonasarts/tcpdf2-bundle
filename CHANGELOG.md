@@ -49,11 +49,9 @@ deprecated `tecnickcom/tcpdf` to its modern successor `tecnickcom/tc-lib-pdf`.
 
 - Selecting a font mid-page had no effect: the engine only writes the `Tf` operator when
   a page starts, so text silently kept the previously selected font.
-
-### Known issues
-
-- The receipt's HTML block renders ~2–3 mm taller than on TCPDF 6, so "Währung/Betrag"
-  sits tighter under the address. Not overlapping, but not yet matched to the original.
+- The QR-bill receipt no longer calls `setHtmlVSpace()`. Its values were tuned for the
+  legacy engine; tc-lib-pdf reads them differently and they *added* ~6 mm, pushing the
+  address block into the amount row. The engine defaults restore the original spacing.
 
 ## [8.0.1-legacy]
 

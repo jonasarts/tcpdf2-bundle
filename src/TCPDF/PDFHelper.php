@@ -547,8 +547,12 @@ abstract class PDFHelper
             $payment_text_data .= '</p>';
         }
 
-        $tagvs = ['h1' => [0 => ['h' => 0.5, 'n' => 1], 1 => []], 'p' => [0 => ['h' => 0, 'n' => 0], 1 => ['h' => 0, 'n' => 0]]];
-        $pdf->setHtmlVSpace($tagvs);
+        // No setHtmlVSpace() here on purpose. The legacy engine needed
+        //   ['h1' => [['h' => 0.5, 'n' => 1], []], 'p' => [['h' => 0, 'n' => 0], ...]]
+        // to squeeze the block into the 56 mm available in the receipt. tc-lib-pdf reads those
+        // numbers differently: applying them *adds* about 6 mm and the block then collides with
+        // the amount row below it. Its own defaults render the same content at 50 mm, which
+        // restores the gap the legacy output had.
 
         // generate esr - swiss qr code einzahlungsschein
 
