@@ -7,22 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The package installs from PHP 8.2 instead of 8.4. Typed class constants (8.3) and
-  `new Foo()->bar()` (8.4) are parse errors there and have been removed; Rector now
-  targets 8.2 so it stops reintroducing them, and PHPStan checks against the whole
-  supported range.
-- `phpunit/phpunit` accepts `^11.0` as well, which is the newest line that still runs on
-  PHP 8.2. CI covers 8.2 through 8.5.
-
 ## [8.2.0] - 2026-07-31
 
 The QR-bill rendering is restructured and corrected against the
 [Implementation Guidelines 2.3](https://www.six-group.com/dam/download/banking-services/standardization/qr-bill/ig-qr-bill-v2.3-en.pdf)
 and the [Style Guide](https://www.six-group.com/dam/download/banking-services/standardization/qr-bill/style-guide-qr-bill-de.pdf).
 The public API is unchanged, but a rendered bill looks different — check one against your
-templates before deploying.
+templates before deploying. The release also lowers the PHP requirement to 8.2.
 
 ### Added
 
@@ -47,6 +38,12 @@ templates before deploying.
 
 ### Changed
 
+- The package installs from PHP 8.2 instead of 8.4. Typed class constants (8.3) and
+  `new Foo()->bar()` (8.4) are parse errors there and have been removed; Rector now
+  targets 8.2 so it stops reintroducing them, and PHPStan checks against the whole
+  supported range.
+- `phpunit/phpunit` accepts `^11.0` as well, which is the newest line that still runs on
+  PHP 8.2. CI covers 8.2 through 8.5.
 - The DTO API is the direct path now, not an adapter over the positional one.
 - The payment part uses the recommended 10/8 pt instead of 9/7 pt.
 - The outer print border is the prescribed 5 mm, not 7 mm, so the content columns are the
