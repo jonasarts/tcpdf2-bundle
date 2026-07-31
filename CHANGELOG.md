@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The package installs from PHP 8.2 instead of 8.4. Typed class constants (8.3) and
+  `new Foo()->bar()` (8.4) are parse errors there and have been removed; Rector now
+  targets 8.2 so it stops reintroducing them, and PHPStan checks against the whole
+  supported range.
+- `phpunit/phpunit` accepts `^11.0` as well, which is the newest line that still runs on
+  PHP 8.2. CI covers 8.2 through 8.5.
+
 ## [8.2.0] - 2026-07-31
 
 The QR-bill rendering is restructured and corrected against the

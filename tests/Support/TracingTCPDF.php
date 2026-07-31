@@ -37,7 +37,7 @@ final class TracingTCPDF extends TCPDF
      * golden files drift for reasons that have nothing to do with the layout code. The
      * call itself is still traced, so a change in *what* gets measured is caught.
      */
-    public const float MEASURED_HTML_HEIGHT = 42.0;
+    public const MEASURED_HTML_HEIGHT = 42.0;
 
     /**
      * One entry per call, in the order they happened, formatted as `name(arg, arg, …)`.

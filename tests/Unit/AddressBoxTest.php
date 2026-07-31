@@ -28,7 +28,7 @@ use PHPUnit\Framework\TestCase;
  */
 class AddressBoxTest extends TestCase
 {
-    private const string ADDRESS = "Robert Schneider AG\nRue du Lac 1268\n2501 Biel";
+    private const ADDRESS = "Robert Schneider AG\nRue du Lac 1268\n2501 Biel";
 
     public function testC5Left4PingenPositioning(): void
     {

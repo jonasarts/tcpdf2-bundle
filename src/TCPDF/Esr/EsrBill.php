@@ -30,9 +30,9 @@ final readonly class EsrBill
     /**
      * Subject line limit from the QR-bill implementation guidelines.
      */
-    private const int MAX_SUBJECT = 140;
+    private const MAX_SUBJECT = 140;
 
-    private const string ELLIPSIS = '...';
+    private const ELLIPSIS = '...';
 
     private function __construct(
         public EsrMode $mode,

@@ -47,7 +47,7 @@ final class EsrRenderingTest extends TestCase
      * The QR code's module rectangles and the two embedded images account for the
      * difference.
      */
-    private const int MIN_PLAUSIBLE_SIZE = 12000;
+    private const MIN_PLAUSIBLE_SIZE = 12000;
 
     public function testRendersAFullBillIntoARealPdf(): void
     {
@@ -169,7 +169,7 @@ final class EsrRenderingTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('outer border must be between 5 and 15 mm');
 
-        new TracingTCPDF()->setEsrOuterBorder($border);
+        (new TracingTCPDF())->setEsrOuterBorder($border);
     }
 
     /**

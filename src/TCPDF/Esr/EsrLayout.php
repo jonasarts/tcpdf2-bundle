@@ -28,28 +28,28 @@ abstract class EsrLayout
 {
     // region page and parts
 
-    public const float A4_WIDTH = 210.0;
+    public const A4_WIDTH = 210.0;
 
-    public const float A4_HEIGHT = 297.0;
+    public const A4_HEIGHT = 297.0;
 
     /**
      * Height of the whole bill, measured up from the bottom edge of the page.
      */
-    public const float PART_HEIGHT = 105.0;
+    public const PART_HEIGHT = 105.0;
 
-    public const float RECEIPT_WIDTH = 62.0;
+    public const RECEIPT_WIDTH = 62.0;
 
-    public const float PAYMENT_WIDTH = self::A4_WIDTH - self::RECEIPT_WIDTH;
+    public const PAYMENT_WIDTH = self::A4_WIDTH - self::RECEIPT_WIDTH;
 
     /**
      * Y of the horizontal fold line - where the bill starts.
      */
-    public const float TOP = self::A4_HEIGHT - self::PART_HEIGHT;
+    public const TOP = self::A4_HEIGHT - self::PART_HEIGHT;
 
     /**
      * Inner margin of both parts.
      */
-    public const float MARGIN = 5.0;
+    public const MARGIN = 5.0;
 
     /**
      * Outer print border: how far the text is inset from the page edges.
@@ -63,16 +63,16 @@ abstract class EsrLayout
      * a larger border is the lesser evil. The prescribed fill-in fields stay at the 5 mm
      * margin either way, since their sizes are fixed.
      */
-    public const float OUTER_BORDER = 5.0;
+    public const OUTER_BORDER = 5.0;
 
     /**
      * Range accepted for the outer border. Below 5 mm the layout would undercut the
      * margin the standard prescribes; far above it the columns become too narrow to hold
      * an address.
      */
-    public const float OUTER_BORDER_MIN = 5.0;
+    public const OUTER_BORDER_MIN = 5.0;
 
-    public const float OUTER_BORDER_MAX = 15.0;
+    public const OUTER_BORDER_MAX = 15.0;
 
     // endregion
 
@@ -81,7 +81,7 @@ abstract class EsrLayout
     /**
      * Usable width of the receipt column at the default border: 52 mm, as prescribed.
      */
-    public const float RECEIPT_CONTENT_WIDTH = self::RECEIPT_WIDTH - self::MARGIN - self::OUTER_BORDER;
+    public const RECEIPT_CONTENT_WIDTH = self::RECEIPT_WIDTH - self::MARGIN - self::OUTER_BORDER;
 
     /**
      * Usable width of the receipt column for a given outer border.
@@ -104,14 +104,14 @@ abstract class EsrLayout
      * the payment part (QR code plus the margin above and below it) - the receipt has no
      * QR code of its own, so this is stated as its own value.
      */
-    public const float RECEIPT_INFO_HEIGHT = 56.0;
+    public const RECEIPT_INFO_HEIGHT = 56.0;
 
     /**
      * X of the information column in the payment part - right of the QR code.
      */
-    public const float PAYMENT_INFO_X = self::RECEIPT_WIDTH + self::MARGIN + self::QR_SIZE + self::MARGIN;
+    public const PAYMENT_INFO_X = self::RECEIPT_WIDTH + self::MARGIN + self::QR_SIZE + self::MARGIN;
 
-    public const float PAYMENT_INFO_WIDTH = self::A4_WIDTH - self::PAYMENT_INFO_X - self::OUTER_BORDER;
+    public const PAYMENT_INFO_WIDTH = self::A4_WIDTH - self::PAYMENT_INFO_X - self::OUTER_BORDER;
 
     /**
      * Height available for the payment part's information column.
@@ -125,7 +125,7 @@ abstract class EsrLayout
      * The receipt is different: its column does start below the title area, which is why
      * {@see RECEIPT_INFO_HEIGHT} is 56 mm rather than 63.
      */
-    public const float PAYMENT_INFO_HEIGHT = self::PART_HEIGHT
+    public const PAYMENT_INFO_HEIGHT = self::PART_HEIGHT
         - 2 * self::MARGIN
         - self::PAYMENT_AMOUNT_ROW_HEIGHT
         - self::FURTHER_INFO_HEIGHT;
@@ -135,31 +135,31 @@ abstract class EsrLayout
      * dimensioned drawing ("Präzise Masse", page 6) gives the receipt 14 mm and the
      * payment part 22 mm.
      */
-    public const float RECEIPT_AMOUNT_ROW_HEIGHT = 14.0;
+    public const RECEIPT_AMOUNT_ROW_HEIGHT = 14.0;
 
-    public const float PAYMENT_AMOUNT_ROW_HEIGHT = 22.0;
+    public const PAYMENT_AMOUNT_ROW_HEIGHT = 22.0;
 
     /**
      * The payment part's "Weitere Informationen" area below the amount section. Nothing is
      * written into it yet; it is reserved so the column above it ends where it should.
      */
-    public const float FURTHER_INFO_HEIGHT = 10.0;
+    public const FURTHER_INFO_HEIGHT = 10.0;
 
     // endregion
 
     // region QR code
 
-    public const float QR_SIZE = 46.0;
+    public const QR_SIZE = 46.0;
 
     /**
      * The Swiss cross, centred on the QR code.
      */
-    public const float CROSS_SIZE = 7.0;
+    public const CROSS_SIZE = 7.0;
 
     /**
      * Width of the scissors glyph, which sits directly above the fold line.
      */
-    public const float SCISSORS_SIZE = 5.0;
+    public const SCISSORS_SIZE = 5.0;
 
     // endregion
 
@@ -168,12 +168,12 @@ abstract class EsrLayout
     /**
      * Height of a single label or value row.
      */
-    public const float LABEL_HEIGHT = 4.0;
+    public const LABEL_HEIGHT = 4.0;
 
     /**
      * Points to millimetres, for turning the type sizes below into vertical advances.
      */
-    public const float PT_TO_MM = 25.4 / 72;
+    public const PT_TO_MM = 25.4 / 72;
 
     /**
      * Vertical advances, as multiples of the type size of the values they belong to.
@@ -193,11 +193,11 @@ abstract class EsrLayout
      * against the reference, so a change here is caught by its numbers rather than by
      * these.
      */
-    public const float HEADING_ADVANCE_RATIO = 0.89;
+    public const HEADING_ADVANCE_RATIO = 0.89;
 
-    public const float LINE_ADVANCE_RATIO = 1.10;
+    public const LINE_ADVANCE_RATIO = 1.10;
 
-    public const float BLOCK_GAP_RATIO = 1.31;
+    public const BLOCK_GAP_RATIO = 1.31;
 
     /**
      * Step from a "Zahlbar durch" heading to the fill-in field below it.
@@ -206,7 +206,7 @@ abstract class EsrLayout
      * 3.56 mm below the receipt's heading and 4.49 mm below the payment part's, which is
      * 0.66 of the type size more than a heading advance in both parts.
      */
-    public const float FIELD_ADVANCE_RATIO = 1.55;
+    public const FIELD_ADVANCE_RATIO = 1.55;
 
     /**
      * Height of the title area, and therefore the step from the title to what follows.
@@ -215,17 +215,17 @@ abstract class EsrLayout
      * the receipt's information column starts 12 mm below the fold and the payment part's
      * QR code 17 mm below it.
      */
-    public const float TITLE_HEIGHT = 7.0;
+    public const TITLE_HEIGHT = 7.0;
 
     /**
      * Width of the "CHF" currency column.
      */
-    public const float CURRENCY_COLUMN_WIDTH = 10.0;
+    public const CURRENCY_COLUMN_WIDTH = 10.0;
 
     /**
      * Width of the printed amount column.
      */
-    public const float AMOUNT_COLUMN_WIDTH = 30.0;
+    public const AMOUNT_COLUMN_WIDTH = 30.0;
 
     /**
      * Distance from a part's left margin to its amount column.
@@ -235,17 +235,17 @@ abstract class EsrLayout
      * part - 22 mm past each part's 5 mm margin. Independent of the outer print border:
      * the amount column is fixed relative to the part, not to the text.
      */
-    public const float AMOUNT_COLUMN_OFFSET = 22.0;
+    public const AMOUNT_COLUMN_OFFSET = 22.0;
 
     /**
      * X of the amount column in the receipt: 27 mm.
      */
-    public const float RECEIPT_AMOUNT_X = self::MARGIN + self::AMOUNT_COLUMN_OFFSET;
+    public const RECEIPT_AMOUNT_X = self::MARGIN + self::AMOUNT_COLUMN_OFFSET;
 
     /**
      * X of the amount column in the payment part: 89 mm.
      */
-    public const float PAYMENT_AMOUNT_X = self::RECEIPT_WIDTH + self::MARGIN + self::AMOUNT_COLUMN_OFFSET;
+    public const PAYMENT_AMOUNT_X = self::RECEIPT_WIDTH + self::MARGIN + self::AMOUNT_COLUMN_OFFSET;
 
     /**
      * X of the "Betrag" label when no amount is printed.
@@ -257,9 +257,9 @@ abstract class EsrLayout
      * it here, while every example that does print an amount puts the label at
      * {@see RECEIPT_AMOUNT_X} / {@see PAYMENT_AMOUNT_X}.
      */
-    public const float RECEIPT_EMPTY_AMOUNT_LABEL_X = 17.3;
+    public const RECEIPT_EMPTY_AMOUNT_LABEL_X = 17.3;
 
-    public const float PAYMENT_EMPTY_AMOUNT_LABEL_X = 81.7;
+    public const PAYMENT_EMPTY_AMOUNT_LABEL_X = 81.7;
 
     /**
      * Vertical offset of the corner-marked amount field from the amount label row.
@@ -271,34 +271,34 @@ abstract class EsrLayout
      * cap height; the values below place the field there once the engine's own text offset
      * is accounted for, and `EsrRenderingTest` asserts the rendered distances.
      */
-    public const float RECEIPT_AMOUNT_BOX_OFFSET_Y = 1.31;
+    public const RECEIPT_AMOUNT_BOX_OFFSET_Y = 1.31;
 
-    public const float PAYMENT_AMOUNT_BOX_OFFSET_Y = 5.3;
+    public const PAYMENT_AMOUNT_BOX_OFFSET_Y = 5.3;
 
     /**
      * Height of the receipt's "Annahmestelle" area, the last 18 mm above its margin.
      */
-    public const float ACCEPTANCE_POINT_HEIGHT = 18.0;
+    public const ACCEPTANCE_POINT_HEIGHT = 18.0;
 
     // endregion
 
     // region corner-marked fill-in fields
 
-    public const int RECEIPT_AMOUNT_BOX_WIDTH = 30;
+    public const RECEIPT_AMOUNT_BOX_WIDTH = 30;
 
-    public const int RECEIPT_AMOUNT_BOX_HEIGHT = 10;
+    public const RECEIPT_AMOUNT_BOX_HEIGHT = 10;
 
-    public const int RECEIPT_PAYER_BOX_WIDTH = 52;
+    public const RECEIPT_PAYER_BOX_WIDTH = 52;
 
-    public const int RECEIPT_PAYER_BOX_HEIGHT = 20;
+    public const RECEIPT_PAYER_BOX_HEIGHT = 20;
 
-    public const int PAYMENT_AMOUNT_BOX_WIDTH = 40;
+    public const PAYMENT_AMOUNT_BOX_WIDTH = 40;
 
-    public const int PAYMENT_AMOUNT_BOX_HEIGHT = 15;
+    public const PAYMENT_AMOUNT_BOX_HEIGHT = 15;
 
-    public const int PAYMENT_PAYER_BOX_WIDTH = 65;
+    public const PAYMENT_PAYER_BOX_WIDTH = 65;
 
-    public const int PAYMENT_PAYER_BOX_HEIGHT = 25;
+    public const PAYMENT_PAYER_BOX_HEIGHT = 25;
 
     // endregion
 
@@ -307,7 +307,7 @@ abstract class EsrLayout
     /**
      * The titles "Empfangsschein" and "Zahlteil" - the one exception both parts share.
      */
-    public const float FONT_SIZE_TITLE = 11.0;
+    public const FONT_SIZE_TITLE = 11.0;
 
     /**
      * Body text of the payment part.
@@ -323,7 +323,7 @@ abstract class EsrLayout
      * Both figures are asserted by `EsrRenderingTest`. The vertical advances follow from
      * this size through the ratios above, so changing it rescales the blocks.
      */
-    public const float FONT_SIZE_PAYMENT = 10.0;
+    public const FONT_SIZE_PAYMENT = 10.0;
 
     /**
      * Body text of the receipt.
@@ -331,14 +331,14 @@ abstract class EsrLayout
      * Chapter 3.4 states this one outright rather than as a range: 8 pt for the values and
      * 6 pt for the headings. Both are met exactly.
      */
-    public const float FONT_SIZE_RECEIPT = 8.0;
+    public const FONT_SIZE_RECEIPT = 8.0;
 
     /**
      * The bold "Währung / Betrag" labels, 2 pt below their values as chapter 3.4 requires.
      */
-    public const float FONT_SIZE_PAYMENT_LABEL = self::FONT_SIZE_PAYMENT - 2;
+    public const FONT_SIZE_PAYMENT_LABEL = self::FONT_SIZE_PAYMENT - 2;
 
-    public const float FONT_SIZE_RECEIPT_LABEL = self::FONT_SIZE_RECEIPT - 2;
+    public const FONT_SIZE_RECEIPT_LABEL = self::FONT_SIZE_RECEIPT - 2;
 
     /**
      * Headings inside the printed information blocks, likewise 2 pt below their values.
@@ -347,9 +347,9 @@ abstract class EsrLayout
      * are set in HTML rather than selected on the document, and nothing ties the two
      * together.
      */
-    public const float FONT_SIZE_PAYMENT_HEADING = self::FONT_SIZE_PAYMENT - 2;
+    public const FONT_SIZE_PAYMENT_HEADING = self::FONT_SIZE_PAYMENT - 2;
 
-    public const float FONT_SIZE_RECEIPT_HEADING = self::FONT_SIZE_RECEIPT - 2;
+    public const FONT_SIZE_RECEIPT_HEADING = self::FONT_SIZE_RECEIPT - 2;
 
     // endregion
 }

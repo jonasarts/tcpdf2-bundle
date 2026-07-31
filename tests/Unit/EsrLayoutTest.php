@@ -41,7 +41,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class EsrLayoutTest extends TestCase
 {
-    private const string FIXTURE_DIR = __DIR__.'/../fixtures';
+    private const FIXTURE_DIR = __DIR__.'/../fixtures';
 
     /**
      * @return iterable<string, array{0: string, 1: array<string, mixed>}>

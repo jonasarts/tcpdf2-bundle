@@ -11,8 +11,10 @@ return RectorConfig::configure()
         __DIR__ . '/tools',
     ])
     ->withRootFiles()
-    // PHP 8.4 language-level migration set.
-    ->withPhpSets(php84: true)
+    // PHP 8.2 language-level migration set - the package installs from 8.2 up, so
+    // rector must not introduce typed class constants (8.3) or new-without-parentheses
+    // (8.4), both of which are parse errors there.
+    ->withPhpSets(php82: true)
     // Generic quality / dead-code / coding-style sets.
     ->withPreparedSets(
         deadCode: true,
