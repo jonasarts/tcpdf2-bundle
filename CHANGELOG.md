@@ -28,6 +28,8 @@ templates before deploying.
 - `AddressBoxOptions::fromLegacyArray()` for the legacy `?array $pp` / `bool $debug` pair.
 - `TCPDF::setEsrOuterBorder()` widens the QR-bill's print border for printers whose
   non-printable edge would cut the receipt off (5–15 mm, default 5).
+- `docs/04-qr-bill-geometry.md` tabulates every coordinate the renderer places, with the
+  Style Guide page each one comes from.
 
 ### Deprecated
 
@@ -47,6 +49,8 @@ templates before deploying.
 - The information blocks are drawn line by line instead of as an HTML cell, which removes
   about 14 mm of spacing and makes the headings bold as the standard requires.
 - The amount sat 5.08 mm below its label, where the reference has them one line apart.
+- The amount values and the “Zahlbar durch” fill-in fields were set with the tighter
+  advance an information block uses, leaving them 0.6–2.3 mm too close to their labels.
 - The reference element is left empty when the reference type is `NON`.
 - Over-long fields are cut to the permitted 70/16/35 characters, not three fewer.
 - `measureHtmlHeight()` appended a blank page on every call, so an open bill came out as
