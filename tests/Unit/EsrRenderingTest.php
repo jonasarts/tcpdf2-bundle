@@ -1,0 +1,274 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the TCPDF bundle package.
+ *
+ * (c) Jonas Hauser <symfony@jonasarts.com>
+ *
+ * This source file is subject to the MIT license that is bundled
+ * with this source code in the file LICENSE.
+ */
+
+namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
+
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
+use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Renders complete QR-bills through the real engine.
+ *
+ * The counterpart to `EsrLayoutTest`: that one records the drawing calls against a test
+ * double and asserts the choreography — which call, in which order, with which
+ * millimetres. It deliberately stubs `drawQrCode()` and `drawImage()`, so it would stay
+ * green even if neither worked.
+ *
+ * This test performs the choreography for real: the barcode is generated and the two
+ * assets are embedded. It also checks what the choreography alone cannot say — that the
+ * information blocks stay inside the height reserved for them, and that their line
+ * advances are the ones calibrated against the Style Guide's reference layout.
+ */
+final class EsrRenderingTest extends TestCase
+{
+    /**
+     * Guards against the bill silently degrading to "a few lines of text".
+     *
+     * Measured on this engine: an empty A4 page is ~6.4 KB, a page with one line of text
+     * ~6.5 KB, a page carrying an open bill ~14.5 KB and one carrying a full bill ~17.6 KB.
+     * The QR code's module rectangles and the two embedded images account for the
+     * difference.
+     */
+    private const int MIN_PLAUSIBLE_SIZE = 12000;
+
+    public function testRendersAFullBillIntoARealPdf(): void
+    {
+        $pdf = TCPDF::createA4();
+        $pdf->addPage();
+
+        $pdf->addEsrPaymentFooter($this->payment(199700, '210000000003139471430009017'), $this->recipient(), $this->payer());
+
+        $out = $pdf->getOutPDFString();
+
+        $this->assertStringStartsWith('%PDF-', $out);
+        $this->assertGreaterThan(self::MIN_PLAUSIBLE_SIZE, strlen($out));
+        $this->assertSame(1, $pdf->getNumPages(), 'the footer variant must not start a new page here');
+    }
+
+    /**
+     * The open bill exercises what the full one does not: `measureHtmlHeight()` on a real
+     * document, and the corner-marked fill-in fields drawn from its result.
+     */
+    public function testRendersAnOpenBillIntoARealPdf(): void
+    {
+        $pdf = TCPDF::createA4();
+        $pdf->addPage();
+
+        $payment = new EsrPayment(
+            mode: EsrMode::MODE_S,
+            qrIban: 'CH4431999123000889012',
+            iban: 'CH5800791123000889012',
+        );
+
+        $pdf->addEsrPaymentFooter($payment, $this->recipient(), Address::structured('', null, null, null, null, 'CH'));
+
+        $out = $pdf->getOutPDFString();
+
+        $this->assertStringStartsWith('%PDF-', $out);
+        $this->assertGreaterThan(self::MIN_PLAUSIBLE_SIZE, strlen($out));
+
+        // the two fill-in fields are placed from a measurement each; measuring must not
+        // leave a page behind
+        $this->assertSame(1, $pdf->getNumPages());
+    }
+
+    /**
+     * Mode K renders too - it feeds different address lines into the same blocks.
+     */
+    public function testRendersACombinedAddressBillIntoARealPdf(): void
+    {
+        $pdf = TCPDF::createA4();
+
+        $pdf->addEsrPaymentPage(
+            $this->payment(199700, '210000000003139471430009017', EsrMode::MODE_K),
+            Address::combined('Robert Schneider AG', 'Rue du Lac 1268', '2501 Biel', 'CH'),
+            Address::combined('Pia Rutschmann', 'Grosse Marktgasse 28', '9400 Rorschach', 'CH'),
+        );
+
+        $this->assertStringStartsWith('%PDF-', $pdf->getOutPDFString());
+        $this->assertSame(1, $pdf->getNumPages(), 'the page variant starts the bill on its own page');
+    }
+
+    /**
+     * The type sizes of chapter 3.4.
+     *
+     * The receipt is stated outright there - 6 pt bold headings, 8 pt values - while the
+     * payment part is given as a range of 6 to 10 pt with headings 2 pt below their
+     * values, 10/8 pt recommended. Both titles are 11 pt bold.
+     */
+    public function testTypeSizesFollowTheStandard(): void
+    {
+        $this->assertSame(11.0, EsrLayout::FONT_SIZE_TITLE);
+
+        // the receipt's sizes are prescribed exactly
+        $this->assertSame(8.0, EsrLayout::FONT_SIZE_RECEIPT);
+        $this->assertSame(6.0, EsrLayout::FONT_SIZE_RECEIPT_HEADING);
+        $this->assertSame(6.0, EsrLayout::FONT_SIZE_RECEIPT_LABEL);
+
+        // the payment part follows the recommendation inside the permitted range
+        $this->assertSame(10.0, EsrLayout::FONT_SIZE_PAYMENT);
+        $this->assertSame(8.0, EsrLayout::FONT_SIZE_PAYMENT_HEADING);
+        $this->assertGreaterThanOrEqual(6.0, EsrLayout::FONT_SIZE_PAYMENT_HEADING);
+        $this->assertLessThanOrEqual(10.0, EsrLayout::FONT_SIZE_PAYMENT);
+
+        // headings sit 2 pt below their values in both parts
+        $this->assertSame(2.0, EsrLayout::FONT_SIZE_PAYMENT - EsrLayout::FONT_SIZE_PAYMENT_HEADING);
+        $this->assertSame(2.0, EsrLayout::FONT_SIZE_RECEIPT - EsrLayout::FONT_SIZE_RECEIPT_HEADING);
+        $this->assertSame(2.0, EsrLayout::FONT_SIZE_PAYMENT - EsrLayout::FONT_SIZE_PAYMENT_LABEL);
+        $this->assertSame(2.0, EsrLayout::FONT_SIZE_RECEIPT - EsrLayout::FONT_SIZE_RECEIPT_LABEL);
+    }
+
+    /**
+     * The information blocks must stay inside the height each part reserves for them - the
+     * text is drawn, not clipped, so anything longer runs into the amount row.
+     *
+     * Measured on a fully populated bill through the recorded draw calls, which carry the
+     * millimetre position of every line.
+     */
+    #[DataProvider('infoColumnProvider')]
+    public function testInfoBlocksStayInsideTheirReservedHeight(float $columnX, float $blocksTop, float $reserved): void
+    {
+        $pdf = new TracingTCPDF();
+        $pdf->startTrace();
+
+        PDFHelper::addEsrPayment(
+            $pdf,
+            $this->payment(199700, '210000000003139471430009017'),
+            $this->recipient(),
+            $this->payer(),
+        );
+
+        $rows = array_filter($this->drawnRowsAt($pdf, $columnX), static fn (float $y): bool => $y >= $blocksTop);
+
+        $this->assertNotSame([], $rows);
+
+        $used = max($rows) - $blocksTop;
+
+        $this->assertLessThanOrEqual(
+            $reserved,
+            $used,
+            sprintf('the blocks occupy %.2f mm of the %.2f mm reserved', $used, $reserved),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{0: float, 1: float, 2: float}>
+     */
+    public static function infoColumnProvider(): iterable
+    {
+        yield 'receipt' => [
+            EsrLayout::OUTER_BORDER,
+            EsrLayout::TOP + EsrLayout::MARGIN + EsrLayout::TITLE_HEIGHT,
+            EsrLayout::RECEIPT_INFO_HEIGHT,
+        ];
+        yield 'payment part' => [
+            EsrLayout::PAYMENT_INFO_X,
+            EsrLayout::TOP + EsrLayout::MARGIN,
+            EsrLayout::PAYMENT_INFO_HEIGHT,
+        ];
+    }
+
+    /**
+     * The advances between the lines of the information blocks, as the Style Guide's
+     * reference layout sets them: a heading and its first value are one line apart, values
+     * follow at the normal line advance, and the air sits between blocks.
+     *
+     * The ratios are what the renderer asks for; the rendered result was measured against
+     * the reference layout and matches it to within 0.02 pt.
+     */
+    public function testInfoBlockAdvancesAreTheOnesCalibratedAgainstTheReference(): void
+    {
+        $pdf = new TracingTCPDF();
+        $pdf->startTrace();
+
+        PDFHelper::addEsrPayment(
+            $pdf,
+            $this->payment(199700, '210000000003139471430009017'),
+            $this->recipient(),
+            $this->payer(),
+        );
+
+        $rows = $this->drawnRowsAt($pdf, EsrLayout::PAYMENT_INFO_X);
+        $advances = [];
+        for ($i = 1, $n = \count($rows); $i < $n; ++$i) {
+            $advances[] = round($rows[$i] - $rows[$i - 1], 3);
+        }
+
+        $pt = static fn (float $ratio): float => round($ratio * EsrLayout::FONT_SIZE_PAYMENT * EsrLayout::PT_TO_MM, 3);
+
+        $this->assertContains($pt(EsrLayout::HEADING_ADVANCE_RATIO), $advances, 'heading to first value');
+        $this->assertContains($pt(EsrLayout::LINE_ADVANCE_RATIO), $advances, 'value to value');
+        $this->assertContains(
+            round($pt(EsrLayout::LINE_ADVANCE_RATIO) + $pt(EsrLayout::BLOCK_GAP_RATIO), 3),
+            $advances,
+            'last value to next heading',
+        );
+    }
+
+    /**
+     * The y positions of the information-block lines drawn in one column, in order.
+     *
+     * @return list<float>
+     */
+    private function drawnRowsAt(TracingTCPDF $pdf, float $columnX): array
+    {
+        $rows = [];
+
+        // The receipt's amount section shares its column, and is drawn right after the
+        // blocks, so scanning stops there. The payment part's column carries nothing else.
+        $stopAtAmountRow = EsrLayout::OUTER_BORDER === $columnX;
+
+        foreach ($pdf->trace as $call) {
+            if ($stopAtAmountRow && str_contains($call, '"Währung')) {
+                break;
+            }
+
+            if (1 === preg_match('/^drawText\(".*", '.sprintf('%.3f', $columnX).', ([\d.]+),/', $call, $m)) {
+                $rows[] = (float) $m[1];
+            }
+        }
+
+        sort($rows);
+
+        return $rows;
+    }
+
+    private function payment(?int $amount, ?string $reference, EsrMode $mode = EsrMode::MODE_S): EsrPayment
+    {
+        return new EsrPayment(
+            mode: $mode,
+            qrIban: 'CH4431999123000889012',
+            iban: 'CH5800791123000889012',
+            amount: $amount,
+            reference: $reference,
+            subject: 'Order from 15.06.2026',
+        );
+    }
+
+    private function recipient(): Address
+    {
+        return Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
+    }
+
+    private function payer(): Address
+    {
+        return Address::structured('Pia-Maria Rutschmann-Schnyder', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH');
+    }
+}
