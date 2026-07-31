@@ -207,6 +207,11 @@ advances are the calibrated ones.
 
 ### Geometry
 
+Every coordinate the renderer places is tabulated in
+[QR-bill geometry](04-qr-bill-geometry.md), with the Style Guide page each one comes from.
+Argue about a position there before changing a constant.
+
+
 `TCPDF\Esr\EsrLayout` holds the prescribed millimetre geometry and type sizes as named
 constants — page and part dimensions (`A4_WIDTH`, `PART_HEIGHT`, `RECEIPT_WIDTH`,
 `PAYMENT_WIDTH`, `TOP`), the QR code and Swiss cross (`QR_SIZE`, `CROSS_SIZE`), the

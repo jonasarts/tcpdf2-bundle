@@ -12,6 +12,7 @@ Usage
 
 * [Using the bundle](02-basic-usage.md)
 * [Layout helpers & DTOs](03-layout-helpers.md)
+* [QR-bill geometry](04-qr-bill-geometry.md)
 
 Development
 -----------
