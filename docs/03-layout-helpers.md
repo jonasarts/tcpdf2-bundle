@@ -166,6 +166,20 @@ You do not need any of them to render a bill — `addQrCodeEsr()` and the DTO AP
 for you — but `QrPayload::build()` is useful to obtain the payload without drawing
 anything.
 
+### Type sizes
+
+Chapter 3.4 prescribes the receipt exactly — 6 pt bold headings, 8 pt values — and gives
+the payment part as a range of 6 to 10 pt with headings 2 pt below their values, 10/8 pt
+recommended. Both titles are 11 pt bold. The two parts are therefore deliberately set at
+different sizes.
+
+The payment part uses 9/7 pt, one point below the recommendation. The recommendation is
+qualified — "it must be ensured that all the required information can be shown in the
+visible section" — and a fully populated bill does not meet that at 10/8 pt: the
+information block measures 77.71 mm against the 76 mm reserved and would run into the
+amount row. At 9/7 pt it measures 69.94 mm. Do not raise these without re-measuring;
+`EsrRenderingTest` keeps both facts asserted.
+
 ### Geometry
 
 `TCPDF\Esr\EsrLayout` holds the prescribed millimetre geometry and type sizes as named

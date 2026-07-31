@@ -163,6 +163,98 @@ final class EsrRenderingTest extends TestCase
         $this->assertGreaterThan($atReceiptSize, $atDefaultSize);
     }
 
+    /**
+     * The type sizes of chapter 3.4.
+     *
+     * The receipt is stated outright there - 6 pt bold headings, 8 pt values - while the
+     * payment part is given as a range of 6 to 10 pt with headings 2 pt below their
+     * values. Both titles are 11 pt bold.
+     */
+    public function testTypeSizesFollowTheStandard(): void
+    {
+        $this->assertSame(11.0, EsrLayout::FONT_SIZE_TITLE);
+
+        // the receipt's sizes are prescribed exactly
+        $this->assertSame(8.0, EsrLayout::FONT_SIZE_RECEIPT);
+        $this->assertSame(6.0, EsrLayout::FONT_SIZE_RECEIPT_HEADING);
+        $this->assertSame(6.0, EsrLayout::FONT_SIZE_RECEIPT_LABEL);
+
+        // the payment part's are a range
+        $this->assertGreaterThanOrEqual(6.0, EsrLayout::FONT_SIZE_PAYMENT_HEADING);
+        $this->assertLessThanOrEqual(10.0, EsrLayout::FONT_SIZE_PAYMENT);
+
+        // headings sit 2 pt below their values in both parts
+        $this->assertSame(2.0, EsrLayout::FONT_SIZE_PAYMENT - EsrLayout::FONT_SIZE_PAYMENT_HEADING);
+        $this->assertSame(2.0, EsrLayout::FONT_SIZE_RECEIPT - EsrLayout::FONT_SIZE_RECEIPT_HEADING);
+        $this->assertSame(2.0, EsrLayout::FONT_SIZE_PAYMENT - EsrLayout::FONT_SIZE_PAYMENT_LABEL);
+        $this->assertSame(2.0, EsrLayout::FONT_SIZE_RECEIPT - EsrLayout::FONT_SIZE_RECEIPT_LABEL);
+    }
+
+    /**
+     * Why the payment part is set at 9/7 pt rather than the 10/8 pt chapter 3.4
+     * recommends.
+     *
+     * The recommendation is qualified: "it must be ensured that all the required
+     * information can be shown in the visible section". On a fully populated bill it
+     * cannot be - the block overruns the height reserved for it and would collide with the
+     * amount row. The smaller sizes are still inside the permitted 6 to 10 pt range.
+     *
+     * Should this ever start failing, the content has become shorter and the recommended
+     * sizes may have become usable. That is worth checking rather than silencing.
+     */
+    public function testRecommendedPaymentTypeSizesWouldNotFit(): void
+    {
+        $pdf = TCPDF::createA4();
+        $pdf->addPage();
+
+        $html = EsrHtmlBlocks::payment($this->fullyPopulatedBill());
+
+        $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_PAYMENT);
+        $atCurrentSize = $pdf->measureHtmlHeight($html, EsrLayout::PAYMENT_INFO_WIDTH);
+
+        // the same block one point larger throughout, as recommended
+        $recommended = str_replace(
+            sprintf('font-size: %gpt', EsrLayout::FONT_SIZE_PAYMENT_HEADING),
+            'font-size: 8pt',
+            $html,
+        );
+        $pdf->setFont('helvetica', '', 10.0);
+        $atRecommendedSize = $pdf->measureHtmlHeight($recommended, EsrLayout::PAYMENT_INFO_WIDTH);
+
+        $this->assertLessThanOrEqual(
+            EsrLayout::PAYMENT_INFO_HEIGHT,
+            $atCurrentSize,
+            sprintf('9/7 pt should fit: %.2f mm of %.2f mm', $atCurrentSize, EsrLayout::PAYMENT_INFO_HEIGHT),
+        );
+        $this->assertGreaterThan(
+            EsrLayout::PAYMENT_INFO_HEIGHT,
+            $atRecommendedSize,
+            sprintf(
+                '10/8 pt unexpectedly fits now (%.2f mm of %.2f mm) - reconsider using the recommended sizes',
+                $atRecommendedSize,
+                EsrLayout::PAYMENT_INFO_HEIGHT,
+            ),
+        );
+    }
+
+    /**
+     * The worst realistic case: a reference, a subject and complete addresses for both
+     * parties.
+     */
+    private function fullyPopulatedBill(): EsrBill
+    {
+        return EsrBill::create(
+            EsrMode::MODE_S,
+            EsrParty::fromAddress($this->recipient()),
+            EsrParty::fromAddress($this->payer()),
+            'CH4431999123000889012',
+            'CH5800791123000889012',
+            199700,
+            '210000000003139471430009017',
+            'Rechnung 2026-0042, Beratung und Umsetzung Juni',
+        );
+    }
+
     private function bill(): EsrBill
     {
         return EsrBill::create(

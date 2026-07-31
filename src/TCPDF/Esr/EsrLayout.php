@@ -166,30 +166,52 @@ abstract class EsrLayout
 
     // region type sizes
 
+    /**
+     * The titles "Empfangsschein" and "Zahlteil" - the one exception both parts share.
+     */
     public const float FONT_SIZE_TITLE = 11.0;
 
     /**
-     * Body text. The receipt is set one point smaller than the payment part.
+     * Body text of the payment part.
+     *
+     * Chapter 3.4 allows 6 to 10 pt here and recommends 10 pt, with headings 2 pt smaller.
+     * This bundle sets 9/7 instead, one point below the recommendation, because the
+     * recommendation carries a condition the larger sizes cannot meet: "it must be ensured
+     * that all the required information can be shown in the visible section". A fully
+     * populated bill - reference, subject and complete addresses for both parties -
+     * measures 77.71 mm at 10/8 pt against the {@see PAYMENT_INFO_HEIGHT} of 76 mm, and
+     * would run into the amount row. At 9/7 pt it measures 69.94 mm and fits.
+     *
+     * Locked by `EsrRenderingTest::testRecommendedPaymentTypeSizesWouldNotFit()`. Do not
+     * "correct" these to 10/8 without re-measuring.
      */
     public const float FONT_SIZE_PAYMENT = 9.0;
 
-    public const float FONT_SIZE_RECEIPT = self::FONT_SIZE_PAYMENT - 1;
+    /**
+     * Body text of the receipt.
+     *
+     * Chapter 3.4 states this one outright rather than as a range: 8 pt for the values and
+     * 6 pt for the headings. Both are met exactly.
+     */
+    public const float FONT_SIZE_RECEIPT = 8.0;
 
     /**
-     * The bold "Währung / Betrag" style labels, again one point smaller in the receipt.
+     * The bold "Währung / Betrag" labels, 2 pt below their values as chapter 3.4 requires.
      */
-    public const float FONT_SIZE_PAYMENT_LABEL = 7.0;
+    public const float FONT_SIZE_PAYMENT_LABEL = self::FONT_SIZE_PAYMENT - 2;
 
-    public const float FONT_SIZE_RECEIPT_LABEL = self::FONT_SIZE_PAYMENT_LABEL - 1;
+    public const float FONT_SIZE_RECEIPT_LABEL = self::FONT_SIZE_RECEIPT - 2;
 
     /**
-     * Headings inside the printed information blocks. Stated separately from the label
-     * sizes above: they happen to match today, but they are set in HTML rather than
-     * selected on the document, and nothing ties the two together.
+     * Headings inside the printed information blocks, likewise 2 pt below their values.
+     *
+     * Stated separately from the label sizes above: they happen to match today, but they
+     * are set in HTML rather than selected on the document, and nothing ties the two
+     * together.
      */
-    public const float FONT_SIZE_PAYMENT_HEADING = 7.0;
+    public const float FONT_SIZE_PAYMENT_HEADING = self::FONT_SIZE_PAYMENT - 2;
 
-    public const float FONT_SIZE_RECEIPT_HEADING = 6.0;
+    public const float FONT_SIZE_RECEIPT_HEADING = self::FONT_SIZE_RECEIPT - 2;
 
     // endregion
 }
