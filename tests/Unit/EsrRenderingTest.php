@@ -233,6 +233,79 @@ final class EsrRenderingTest extends TestCase
     }
 
     /**
+     * The air below the "Währung / Betrag" labels and below a "Zahlbar durch" heading.
+     *
+     * Both were once set with the tighter advance an information block uses between its
+     * heading and its values, which left the values and the fill-in fields visibly close
+     * to their labels. Page 23 of the Style Guide, drawn 1:1, puts them further down:
+     * 3.18 mm and 3.89 mm from label to value, 3.56 mm and 4.49 mm from heading to field,
+     * measured from cap height to cap height and to the field's stroke.
+     *
+     * Those are rendered distances, so they cannot be asserted on the draw calls directly
+     * - the engine sets a smaller type a little lower within its line, and a label is two
+     * points below its value here. What the trace does show is the step the renderer asks
+     * for, which is 0.21 of the type size short of the rendered figure for the labels and
+     * 0.66 short for the fields; the demo bill confirms the rendered result to 0.05 mm.
+     */
+    public function testLabelsAndFieldsAreNotSetTightAgainstTheirValues(): void
+    {
+        $pdf = new TracingTCPDF();
+        $pdf->startTrace();
+
+        PDFHelper::addEsrPayment(
+            $pdf,
+            new EsrPayment(mode: EsrMode::MODE_S, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012'),
+            $this->recipient(),
+            // no payer, so both parts carry the fill-in field this test is about
+            Address::structured('', null, null, null, null, 'CH'),
+        );
+
+        $labelRows = [];
+        $valueRows = [];
+        $headingRows = [];
+        $fieldTops = [];
+
+        foreach ($pdf->trace as $call) {
+            if (1 === preg_match('/^drawText\("Währung", ([\d.]+), ([\d.]+),/', $call, $m)) {
+                $labelRows[$m[1]] ??= (float) $m[2];
+            }
+
+            if (1 === preg_match('/^drawText\("CHF", ([\d.]+), ([\d.]+),/', $call, $m)) {
+                $valueRows[$m[1]] ??= (float) $m[2];
+            }
+
+            if (1 === preg_match('/^drawText\("Zahlbar durch \(Name\/Adresse\)", ([\d.]+), ([\d.]+),/', $call, $m)) {
+                $headingRows[$m[1]] ??= (float) $m[2];
+            }
+
+            // the payer fields are the only corner marks at the two text borders
+            if (1 === preg_match('/^drawLine\((5\.000|118\.000), ([\d.]+), (?:8|121)\.000,/', $call, $m)) {
+                $fieldTops[$m[1]] ??= (float) $m[2];
+            }
+        }
+
+        // spelled out rather than recomputed from the ratios, so that changing one is a
+        // failure to argue with rather than a test that quietly follows along
+        foreach (['5.000' => 3.104, '67.000' => 3.881] as $x => $expected) {
+            $this->assertArrayHasKey($x, $valueRows);
+            $this->assertSame(
+                $expected,
+                round($valueRows[$x] - $labelRows[$x], 3),
+                sprintf('"CHF" sits a full line below its label at x %s', $x),
+            );
+        }
+
+        foreach (['5.000' => 4.374, '118.000' => 5.468] as $x => $expected) {
+            $this->assertArrayHasKey($x, $fieldTops);
+            $this->assertSame(
+                $expected,
+                round($fieldTops[$x] - $headingRows[$x], 3),
+                sprintf('the payer field clears its heading at x %s', $x),
+            );
+        }
+    }
+
+    /**
      * The type sizes of chapter 3.4.
      *
      * The receipt is stated outright there - 6 pt bold headings, 8 pt values - while the

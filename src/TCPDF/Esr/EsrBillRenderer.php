@@ -86,7 +86,7 @@ abstract class EsrBillRenderer
         // between its prescribed 5 mm margins, so it is anchored there rather than at the
         // text border, which the caller may have widened for their printer.
         if (!$bill->sender->hasName()) {
-            $pdf->drawCornerRect(EsrLayout::MARGIN, $y + $blockHeight, EsrLayout::RECEIPT_PAYER_BOX_WIDTH, EsrLayout::RECEIPT_PAYER_BOX_HEIGHT);
+            $pdf->drawCornerRect(EsrLayout::MARGIN, $y + $blockHeight + self::fieldAdvance(EsrLayout::FONT_SIZE_RECEIPT), EsrLayout::RECEIPT_PAYER_BOX_WIDTH, EsrLayout::RECEIPT_PAYER_BOX_HEIGHT);
         }
 
         // - Betrag
@@ -101,10 +101,10 @@ abstract class EsrBillRenderer
             EsrLayout::LABEL_HEIGHT,
         );
         $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_RECEIPT);
-        $pdf->drawText('CHF', $x, $y + self::headingAdvance(EsrLayout::FONT_SIZE_RECEIPT), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText('CHF', $x, $y + self::amountAdvance(EsrLayout::FONT_SIZE_RECEIPT), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
 
         if ($bill->hasAmount()) {
-            $pdf->drawText($bill->amountPrinted, EsrLayout::RECEIPT_AMOUNT_X, $y + self::headingAdvance(EsrLayout::FONT_SIZE_RECEIPT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+            $pdf->drawText($bill->amountPrinted, EsrLayout::RECEIPT_AMOUNT_X, $y + self::amountAdvance(EsrLayout::FONT_SIZE_RECEIPT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
 
             return;
         }
@@ -158,10 +158,10 @@ abstract class EsrBillRenderer
             EsrLayout::LABEL_HEIGHT,
         );
         $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_PAYMENT);
-        $pdf->drawText('CHF', $x, $y + self::headingAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText('CHF', $x, $y + self::amountAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
 
         if ($bill->hasAmount()) {
-            $pdf->drawText($bill->amountPrinted, EsrLayout::PAYMENT_AMOUNT_X, $y + self::headingAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+            $pdf->drawText($bill->amountPrinted, EsrLayout::PAYMENT_AMOUNT_X, $y + self::amountAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
         } else {
             // 40 x 15 mm, right-aligned on the QR column and starting beside "CHF"
             $pdf->drawCornerRect(
@@ -186,7 +186,7 @@ abstract class EsrBillRenderer
 
         // no payer -> fill-in box, placed below the blocks just drawn
         if (!$bill->sender->hasName()) {
-            $pdf->drawCornerRect(EsrLayout::PAYMENT_INFO_X, $y + $blockHeight, EsrLayout::PAYMENT_PAYER_BOX_WIDTH, EsrLayout::PAYMENT_PAYER_BOX_HEIGHT);
+            $pdf->drawCornerRect(EsrLayout::PAYMENT_INFO_X, $y + $blockHeight + self::fieldAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::PAYMENT_PAYER_BOX_WIDTH, EsrLayout::PAYMENT_PAYER_BOX_HEIGHT);
         }
     }
 
@@ -235,11 +235,35 @@ abstract class EsrBillRenderer
     }
 
     /**
-     * Step from a heading or label line to the value below it.
+     * Step from a block heading to the value below it.
      */
     private static function headingAdvance(float $valueSize): float
     {
         return EsrLayout::HEADING_ADVANCE_RATIO * $valueSize * EsrLayout::PT_TO_MM;
+    }
+
+    /**
+     * Step from the "Währung" and "Betrag" labels to the values below them.
+     *
+     * A full line, unlike {@see headingAdvance()}: the amount row is a label above its
+     * value, where an information block sets its heading tight to the lines it governs.
+     */
+    private static function amountAdvance(float $valueSize): float
+    {
+        return EsrLayout::LINE_ADVANCE_RATIO * $valueSize * EsrLayout::PT_TO_MM;
+    }
+
+    /**
+     * Step from the end of a heading-only block to the fill-in field it announces.
+     *
+     * The blocks are only followed by a field when the payer is unknown, and that last
+     * block then carries no values, so the cursor {@see drawInfoBlocks()} returns sits one
+     * heading advance below the heading - the rest of the field advance remains.
+     */
+    private static function fieldAdvance(float $valueSize): float
+    {
+        return (EsrLayout::FIELD_ADVANCE_RATIO - EsrLayout::HEADING_ADVANCE_RATIO)
+            * $valueSize * EsrLayout::PT_TO_MM;
     }
 
     /**

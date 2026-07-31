@@ -200,6 +200,15 @@ abstract class EsrLayout
     public const float BLOCK_GAP_RATIO = 1.31;
 
     /**
+     * Step from a "Zahlbar durch" heading to the fill-in field below it.
+     *
+     * Wider than the step to a value line: page 23 of the Style Guide sets the field
+     * 3.56 mm below the receipt's heading and 4.49 mm below the payment part's, which is
+     * 0.66 of the type size more than a heading advance in both parts.
+     */
+    public const float FIELD_ADVANCE_RATIO = 1.55;
+
+    /**
      * Height of the title area, and therefore the step from the title to what follows.
      *
      * The dimensioned drawing gives both parts 5 mm of margin and then 7 mm of title, so
