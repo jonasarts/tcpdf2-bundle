@@ -225,6 +225,20 @@ abstract class EsrLayout
     public const float PAYMENT_EMPTY_AMOUNT_LABEL_X = 81.7;
 
     /**
+     * Vertical offset of the corner-marked amount field from the amount label row.
+     *
+     * The two parts differ, which the Style Guide's amountless bill (page 23, drawn 1:1)
+     * shows and page 7 repeats: the receipt's 30 x 10 mm field starts level with the
+     * "Währung / Betrag" line, while the payment part's larger 40 x 15 mm field starts a
+     * line lower, beside "CHF". Measured there as 0.62 mm and 4.43 mm below the label's
+     * cap height; the values below place the field there once the engine's own text offset
+     * is accounted for, and `EsrRenderingTest` asserts the rendered distances.
+     */
+    public const float RECEIPT_AMOUNT_BOX_OFFSET_Y = 1.31;
+
+    public const float PAYMENT_AMOUNT_BOX_OFFSET_Y = 5.3;
+
+    /**
      * Height of the right-aligned "Annahmestelle" row.
      */
     public const float ACCEPTANCE_POINT_HEIGHT = 19.0;

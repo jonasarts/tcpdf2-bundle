@@ -109,7 +109,13 @@ abstract class EsrBillRenderer
             return;
         }
 
-        $pdf->drawCornerRect(EsrLayout::RECEIPT_AMOUNT_X, $y + 4, EsrLayout::RECEIPT_AMOUNT_BOX_WIDTH, EsrLayout::RECEIPT_AMOUNT_BOX_HEIGHT);
+        // 30 x 10 mm, starting level with the label row
+        $pdf->drawCornerRect(
+            EsrLayout::RECEIPT_AMOUNT_X,
+            $y + EsrLayout::RECEIPT_AMOUNT_BOX_OFFSET_Y,
+            EsrLayout::RECEIPT_AMOUNT_BOX_WIDTH,
+            EsrLayout::RECEIPT_AMOUNT_BOX_HEIGHT,
+        );
 
         // - Annahmestelle, below the amount box just drawn
         $y += 15;
@@ -157,8 +163,13 @@ abstract class EsrBillRenderer
         if ($bill->hasAmount()) {
             $pdf->drawText($bill->amountPrinted, EsrLayout::PAYMENT_AMOUNT_X, $y + self::headingAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
         } else {
-            // 40 x 15 mm, right-aligned on the QR column as the Style Guide shows it
-            $pdf->drawCornerRect(EsrLayout::PAYMENT_INFO_X - EsrLayout::PAYMENT_AMOUNT_BOX_WIDTH, $y + 4, EsrLayout::PAYMENT_AMOUNT_BOX_WIDTH, EsrLayout::PAYMENT_AMOUNT_BOX_HEIGHT);
+            // 40 x 15 mm, right-aligned on the QR column and starting beside "CHF"
+            $pdf->drawCornerRect(
+                EsrLayout::PAYMENT_INFO_X - EsrLayout::PAYMENT_AMOUNT_BOX_WIDTH,
+                $y + EsrLayout::PAYMENT_AMOUNT_BOX_OFFSET_Y,
+                EsrLayout::PAYMENT_AMOUNT_BOX_WIDTH,
+                EsrLayout::PAYMENT_AMOUNT_BOX_HEIGHT,
+            );
         }
 
         // - Angaben - the information column starts back at the top of the part

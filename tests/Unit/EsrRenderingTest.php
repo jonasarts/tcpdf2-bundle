@@ -182,6 +182,57 @@ final class EsrRenderingTest extends TestCase
     }
 
     /**
+     * Where the corner-marked amount fields sit on a bill without an amount.
+     *
+     * The Style Guide's amountless example (page 23, drawn 1:1) starts the receipt's
+     * 30 x 10 mm field level with the "Währung / Betrag" line and the payment part's
+     * 40 x 15 mm field a line lower, beside "CHF" — measured there as 0.62 mm and 4.43 mm
+     * below the label's cap height. Rendered, this layout lands within 0.15 mm of both.
+     */
+    public function testAmountFieldsSitWhereTheStyleGuidePutsThem(): void
+    {
+        $pdf = new TracingTCPDF();
+        $pdf->startTrace();
+
+        PDFHelper::addEsrPayment(
+            $pdf,
+            new EsrPayment(mode: EsrMode::MODE_S, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012'),
+            $this->recipient(),
+            $this->payer(),
+        );
+
+        $labelRow = null;
+        $boxTops = [];
+
+        foreach ($pdf->trace as $call) {
+            if (1 === preg_match('/^drawText\("Währung", [\d.]+, ([\d.]+),/', $call, $m)) {
+                $labelRow ??= (float) $m[1];
+            }
+
+            // the first arm of each amount field carries its top edge; those two x are
+            // unique to them - the payer fields sit at 5 mm and 118 mm
+            if (1 === preg_match('/^drawLine\((27|78)\.000, ([\d.]+),/', $call, $m)) {
+                $boxTops[$m[1]] ??= (float) $m[2];
+            }
+        }
+
+        $this->assertNotNull($labelRow);
+        $this->assertArrayHasKey('27', $boxTops);
+        $this->assertArrayHasKey('78', $boxTops);
+
+        $this->assertSame(
+            EsrLayout::RECEIPT_AMOUNT_BOX_OFFSET_Y,
+            round($boxTops['27'] - $labelRow, 2),
+            'the receipt field starts level with the label row',
+        );
+        $this->assertSame(
+            EsrLayout::PAYMENT_AMOUNT_BOX_OFFSET_Y,
+            round($boxTops['78'] - $labelRow, 2),
+            'the payment field starts a line lower, beside "CHF"',
+        );
+    }
+
+    /**
      * The type sizes of chapter 3.4.
      *
      * The receipt is stated outright there - 6 pt bold headings, 8 pt values - while the
