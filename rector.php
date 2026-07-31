@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
+use Rector\Renaming\Rector\MethodCall\RenameMethodRector;
 
 return RectorConfig::configure()
     ->withPaths([
@@ -28,4 +29,13 @@ return RectorConfig::configure()
     ->withComposerBased(
         phpunit: true,
         symfony: true,
-    );
+    )
+    // The PHPUnit set follows the *installed* PHPUnit, but the tests have to run on
+    // every line the package accepts - 11 through 13, because 11 is the newest that
+    // still runs on PHP 8.2. Renaming a call to an API the floor does not have would
+    // turn the 8.2 jobs red, which is how this rule first surfaced: it rewrites
+    // expectExceptionMessage() to expectExceptionMessageIsOrContains(), added in
+    // PHPUnit 12. The old name is deprecated in 13 but present in all three.
+    ->withSkip([
+        RenameMethodRector::class => [__DIR__ . '/tests'],
+    ]);
