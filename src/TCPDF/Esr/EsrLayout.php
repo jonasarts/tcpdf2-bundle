@@ -211,6 +211,20 @@ abstract class EsrLayout
     public const float PAYMENT_AMOUNT_X = self::RECEIPT_WIDTH + self::MARGIN + self::AMOUNT_COLUMN_OFFSET;
 
     /**
+     * X of the "Betrag" label when no amount is printed.
+     *
+     * The label then sits next to "Währung" instead of over the amount column, because
+     * there is no amount to head - only the corner-marked field, which starts further
+     * left than the column does. Measured off the Style Guide's worked examples, which
+     * are drawn 1:1: the amountless bill on page 23 and the empty-field page 7 both put
+     * it here, while every example that does print an amount puts the label at
+     * {@see RECEIPT_AMOUNT_X} / {@see PAYMENT_AMOUNT_X}.
+     */
+    public const float RECEIPT_EMPTY_AMOUNT_LABEL_X = 17.3;
+
+    public const float PAYMENT_EMPTY_AMOUNT_LABEL_X = 81.7;
+
+    /**
      * Height of the right-aligned "Annahmestelle" row.
      */
     public const float ACCEPTANCE_POINT_HEIGHT = 19.0;
