@@ -36,3 +36,9 @@ this directory, run `make fonts` inside `vendor/tecnickcom/tc-lib-pdf-font/` and
 
 Convert a TTF/OTF with the `tc-lib-pdf-font` importer and drop the resulting `.json`
 (plus any `.z` companion) in here; `K_PATH_FONTS` also globs one level of subdirectories.
+
+Dropping them **here** works without further ceremony because this directory is already
+trusted by the file sandbox. Keeping them in your own application instead — the better
+place, since a `composer update` would wipe this one — means pointing `K_PATH_FONTS` at
+that directory *and* passing it to the `TCPDF` constructor as an extra allowed path. See
+`docs/01-install.md`.

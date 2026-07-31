@@ -13,18 +13,18 @@ installed side by side.
 
 **Purpose of the fork:** `tecnickcom/tcpdf` is deprecated upstream in favour of
 `tecnickcom/tc-lib-pdf` (^8, PHP >= 8.2). `tcpdf-bundle` stays on the legacy 6.x
-engine; **this bundle is the migration target for tc-lib-pdf**. The migration is
-not started yet — `require` still points at `tecnickcom/tcpdf`. Do not switch the
-dependency piecemeal: `tc-lib-pdf` is not a drop-in replacement (no `\TCPDF`
-base class, no `Header()`/`Footer()` overrides, no `Cell()`/`MultiCell()`), so it
-lands as one deliberate major release.
+engine; **this bundle carries the tc-lib-pdf one**. The migration landed in 8.1.0:
+`TCPDF` extends `Com\Tecnick\Pdf\Tcpdf`, and the legacy surface is gone — no
+`\TCPDF` base class, no `Header()`/`Footer()` overrides, no `Cell()`/`MultiCell()`,
+no cursor. Consumers coming from `tcpdf-bundle` follow `UPGRADE.md`; keep it
+accurate, it is the only migration path there is.
 
 ## Always
 
 - After editing `composer.json`, run `composer normalize` and
   `composer validate --strict`. `composer normalize` owns field order/format.
 - Keep `require` minimal and correct: `php`, `ext-ctype`, `ext-mbstring`,
-  `tecnickcom/tcpdf` and the `symfony/*` components used at runtime, at
+  `tecnickcom/tc-lib-pdf` and the `symfony/*` components used at runtime, at
   `^7.0 || ^8.0`. `symfony/yaml` stays in `require` (the bundle imports
   `Resources/config/services.yaml`).
 - The QR-bill assets (`src/Resources/assets/images/schere.png`, `ch-kreuz.png`)

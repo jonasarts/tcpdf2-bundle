@@ -5,7 +5,34 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [8.3.0] - 2026-07-31
+
+### Added
+
+- `TCPDF::__construct()` takes `$subsetFonts`, embedding only the glyphs a document uses.
+  It defaults to `false`, which is what the bundle did before. The flag has to be passed
+  here rather than set afterwards: the parent constructor builds the font stack from it,
+  so a later assignment to the inherited property is a silent no-op.
+
+  It changes nothing for the bundled Helvetica faces — subsetting applies to
+  `TrueTypeUnicode` only, and a Core font embeds no program to subset. It matters for an
+  application that brings its own Unicode TTF, where the whole font travels with every
+  document: a two-line A4 sheet set in DejaVu Sans Condensed measures 722 kB unsubsetted
+  and 74 kB subsetted.
+
+### Fixed
+
+- The documentation said a custom font set needs nothing but `K_PATH_FONTS`. Definitions
+  are read through the same file sandbox as images, so the directory has to be passed to
+  the constructor as an extra allowed path as well — otherwise the first `setFont()` for
+  such a family fails with `unable to read file: …json`, an error that names the font and
+  not the permission. Corrected in `docs/01-install.md`, `UPGRADE.md`, the bundled fonts
+  README and the `TCPDF` docblocks.
+- `UPGRADE.md` did not say that the legacy engine's font library does not come along.
+  TCPDF 6 shipped some sixty definitions; tc-lib-pdf ships none and this bundle carries
+  only Helvetica, so any other family has to be converted and kept by the application. The
+  Fonts section now walks through that, including the subsetting the legacy engine did by
+  default and this one does not.
 
 ## [8.2.1] - 2026-07-31
 

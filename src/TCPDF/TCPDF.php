@@ -40,6 +40,10 @@ use ReflectionFunction;
  * - **The file sandbox.** tc-lib-pdf only reads local resources from an allowlist, which by
  *   default does not cover this bundle. The bundled QR-bill images and fonts are added to
  *   it in {@see buildAllowedPaths()}.
+ *
+ * The two meet where an application brings its own fonts: that directory has to be named
+ * twice, once as `K_PATH_FONTS` so the lookup finds it and once as an extra allowed path so
+ * the sandbox permits reading it.
  */
 class TCPDF extends BaseTcpdf
 {
@@ -91,11 +95,18 @@ class TCPDF extends BaseTcpdf
     private float $esrOuterBorder = EsrLayout::OUTER_BORDER;
 
     /**
+     * Font subsetting is off by default because the bundled Helvetica faces are Core fonts:
+     * every reader supplies them, nothing is embedded, and subsetting them saves nothing.
+     * A document set in an embedded Unicode TTF is the opposite case — the whole font program
+     * travels with it, which is worth roughly 360 kB per face against roughly 40 kB subsetted.
+     * Turn it on whenever the document uses a font of your own.
+     *
      * @param string        $orientation       'P' (portrait) or 'L' (landscape)
      * @param string        $unit              measurement unit, 'mm' by default
      * @param string        $format            page format name, see {@see FORMATS}
      * @param array<string> $extraAllowedPaths additional trusted directories for local
      *                                         images, fonts and imported PDFs
+     * @param bool          $subsetFonts       embed only the glyphs the document actually uses
      *
      * @throws InvalidArgumentException if $format or $orientation is unknown
      */
@@ -105,6 +116,7 @@ class TCPDF extends BaseTcpdf
         string $format = 'A4',
         /** @var array<string> */
         private readonly array $extraAllowedPaths = [],
+        bool $subsetFonts = false,
     ) {
         $orientation = strtoupper($orientation);
         if ('P' !== $orientation && 'L' !== $orientation) {
@@ -121,11 +133,13 @@ class TCPDF extends BaseTcpdf
 
         $this->registerFontPath();
 
+        // The flag has to reach the parent constructor: it builds the font stack from it, so
+        // setting the inherited property afterwards is too late and silently does nothing.
         // __construct($unit, $isunicode, $subsetfont, $compress, $mode, $objEncrypt, $fileOptions, $cache)
         parent::__construct(
             $unit,
             true,
-            false,
+            $subsetFonts,
             true,
             '',
             null,
@@ -171,7 +185,10 @@ class TCPDF extends BaseTcpdf
      * QR-bill uses both — aborts with "unable to read file: helveticab.json".
      *
      * Defining it is therefore required, not merely convenient. An application that wants a
-     * different font set only has to define the constant before the first PDF is built.
+     * different font set defines the constant before the first PDF is built — and passes the
+     * same directory as an extra allowed path, because definitions are read through the file
+     * sandbox like any other local resource. Setting the constant alone leaves the lookup
+     * pointing at a directory the engine then refuses to read.
      */
     private function registerFontPath(): void
     {

@@ -120,13 +120,40 @@ rejected.
 
 ### Fonts
 
-Nothing to do. The bundle ships the four Helvetica metrics and points `K_PATH_FONTS` at
-them, so a plain `composer install` is enough — upstream would otherwise require a
-`make fonts` build step. To use your own set, define the constant before the first PDF is
-built and the bundle leaves it alone.
+If you printed in Helvetica, there is nothing to do. The bundle ships the four metrics and
+points `K_PATH_FONTS` at them, so a plain `composer install` is enough — upstream would
+otherwise require a `make fonts` build step.
 
 `PDFHelper::FONT_BOLD` is still `'helveticaB'` and still works; `setFont('helvetica', 'B')`
 is the direct form.
+
+**If you printed in anything else, that font is gone.** TCPDF 6 shipped some sixty
+definitions — the DejaVu family, FreeSans, the CID fonts. tc-lib-pdf ships none, and this
+bundle carries only the four Helvetica faces it needs itself. A `setFont('dejavusans', …)`
+that worked before now fails with `unable to read file: dejavusans.json`. Convert the TTF
+once with the upstream importer and keep the result in your own repository:
+
+```
+php vendor/tecnickcom/tc-lib-pdf-font/util/convert.php \
+    --outpath=/path/to/your/fonts/ --type=TrueTypeUnicode --flags=32 --encoding_id=1 \
+    --fonts=/path/to/DejaVuSans.ttf,/path/to/DejaVuSans-Bold.ttf
+```
+
+Then name that directory **twice** — as the constant, so the lookup finds the definitions,
+and as an extra allowed path, so the file sandbox permits reading them:
+
+```php
+define('K_PATH_FONTS', '/path/to/your/fonts/');            // before the first PDF is built
+
+$pdf = new TCPDF('P', 'mm', 'A4', ['/path/to/your/fonts'], subsetFonts: true);
+```
+
+Setting only the constant is the easy mistake: the lookup then points at a directory the
+sandbox refuses to read, and the failure names the font file rather than the permission.
+
+`subsetFonts` matters here because your font is *embedded*, and unlike TCPDF 6 this engine
+embeds it whole by default. For DejaVu Sans Condensed that is 722 kB per document against
+74 kB subsetted. It has no effect on Helvetica, which is never embedded at all.
 
 ### Local images and other resources
 

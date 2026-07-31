@@ -30,13 +30,36 @@ This bundle avoids that: the four Helvetica metrics it needs (~48 KB) are bundle
 build step and no configuration are required.**
 
 To use a different font set, define the constant before the first PDF is built — the
-bundle then leaves it alone:
+bundle then leaves it alone. The directory also has to be declared as a trusted path,
+because the engine reads font definitions through the same file sandbox as images:
 
 ```php
 define('K_PATH_FONTS', '/path/to/your/fonts/');
+
+$pdf = new TCPDF('P', 'mm', 'A4', ['/path/to/your/fonts']);
 ```
 
+Without the second argument the first `setFont()` for such a family fails with
+`unable to read file: …/yourfont.json`.
+
 See `src/Resources/assets/fonts/README.md` for provenance and a licence-clean alternative.
+
+### Subsetting
+
+A Core font — all four bundled Helvetica faces are one — is supplied by the reader, so
+nothing of it travels in the document. A font of your own is embedded, and by default it
+is embedded whole. Pass `$subsetFonts` to reduce that to the glyphs the document actually
+uses:
+
+```php
+$pdf = new TCPDF('P', 'mm', 'A4', ['/path/to/your/fonts'], subsetFonts: true);
+```
+
+A two-line A4 sheet set in DejaVu Sans Condensed measures 722 kB unsubsetted and 74 kB
+subsetted. The flag is off by default, and it only applies to `TrueTypeUnicode` faces —
+the engine ignores it for Core, Type1 and TrueType, where there is nothing to subset.
+Pass it to the constructor; assigning the inherited property afterwards does nothing,
+as the font stack is built before that.
 
 ## Loading local images
 
