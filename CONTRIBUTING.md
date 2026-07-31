@@ -57,6 +57,24 @@ dist (they are *not* `export-ignore`d). If a checkout lacks them, the CI creates
 empty placeholders so the asset resolver does not throw (the tests never render
 them).
 
+## Looking at a rendered bill
+
+The test suite asserts millimetres; to actually see a QR-bill, render the demo:
+
+```bash
+php tools/make-demo-bill.php            # ~/Downloads/qr-rechnung-test.pdf
+php tools/make-demo-bill.php out.pdf    # or wherever
+```
+
+Three pages: a complete invoice with address box and franking row, an open bill
+whose corner-marked fill-in fields show, and a bill carrying a Creditor
+Reference (SCOR). Hold the first against a C5 window envelope and the layout
+against the [Style Guide](https://www.six-group.com/dam/download/banking-services/standardization/qr-bill/style-guide-qr-bill-de.pdf),
+whose mock-ups are drawn 1:1 — distances can be measured off them directly.
+
+`/tools` is `export-ignore`d and is covered by `cs-check` and `rector-check`
+like `src` and `tests`.
+
 ## CI gates
 
 `.github/workflows/ci.yml` enforces on every push/PR: `composer validate

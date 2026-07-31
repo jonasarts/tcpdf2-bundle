@@ -8,6 +8,7 @@ return RectorConfig::configure()
     ->withPaths([
         __DIR__ . '/src',
         __DIR__ . '/tests',
+        __DIR__ . '/tools',
     ])
     ->withRootFiles()
     // PHP 8.4 language-level migration set.
