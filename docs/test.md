@@ -7,7 +7,7 @@ other jonasarts bundles.
 
 ## Requirements
 
-- PHP 8.4+
+- PHP 8.2+
 - Composer
 
 No external services are needed.
@@ -143,7 +143,7 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the whole chain on a PHP 8.4 matrix:
+`.github/workflows/ci.yml` runs the whole chain on a PHP 8.2-8.5 matrix:
 `composer test`, `composer test-integration`, PHPStan, `composer rector-check`
 and `composer cs-check`. A green pipeline is the release gate.
 

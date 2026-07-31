@@ -9,7 +9,7 @@ in the Composer dist.
 
 ## Requirements
 
-- PHP 8.4+ with the `ctype` and `mbstring` extensions
+- PHP 8.2+ with the `ctype` and `mbstring` extensions
 - Composer 2
 
 No external services are needed for the test suites.
@@ -80,7 +80,7 @@ like `src` and `tests`.
 `.github/workflows/ci.yml` enforces on every push/PR: `composer validate
 --strict`, `composer normalize --dry-run`, `cs-check`, `rector-check`,
 `phpstan`, `composer-require-checker`, `composer-unused`, `composer audit`, the
-unit suite on a PHP 8.4/8.5 × highest/lowest matrix, and the integration suite.
+unit suite on a PHP 8.2-8.5 × highest/lowest matrix, and the integration suite.
 
 `composer-unused.php` ignores `symfony/yaml` — a real runtime dependency
 (loader-imported `services.yaml`) the tool cannot detect.

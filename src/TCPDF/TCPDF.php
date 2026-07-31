@@ -48,27 +48,27 @@ class TCPDF extends BaseTcpdf
      *
      * @var array<string, array{0: float, 1: float}>
      */
-    private const array FORMATS = [
+    private const FORMATS = [
         'A3' => [297.0, 420.0],
         'A4' => [210.0, 297.0],
         'A5' => [148.0, 210.0],
         'A6' => [105.0, 148.0],
     ];
 
-    private const string DEFAULT_FONT_FAMILY = 'helvetica';
+    private const DEFAULT_FONT_FAMILY = 'helvetica';
 
-    private const float DEFAULT_FONT_SIZE = 10.0;
+    private const DEFAULT_FONT_SIZE = 10.0;
 
     /**
      * Stroke width of the corner marks framing a "fill in by hand" area: 0.75 pt, as the
      * QR-bill Style Guide prescribes.
      */
-    private const float CORNER_RECT_LINE_WIDTH = 0.75 * 25.4 / 72;
+    private const CORNER_RECT_LINE_WIDTH = 0.75 * 25.4 / 72;
 
     /**
      * Length of each arm of a corner mark. The Style Guide states them as 3 x 3 mm.
      */
-    private const float CORNER_MARK_ARM = 3.0;
+    private const CORNER_MARK_ARM = 3.0;
 
     private ?Closure $header_closure = null;
 
@@ -196,7 +196,7 @@ class TCPDF extends BaseTcpdf
             sys_get_temp_dir(),
             self::assetsPath(),
             // vendor/tecnickcom - keeps upstream-generated fonts usable as an alternative
-            \dirname((string) new ReflectionClass(BaseTcpdf::class)->getFileName(), 3),
+            \dirname((string) (new ReflectionClass(BaseTcpdf::class))->getFileName(), 3),
             ...$extra,
         ];
 
@@ -580,7 +580,7 @@ class TCPDF extends BaseTcpdf
             // standards mark every closure that does not mention $this as static
             // (php-cs-fixer's static_lambda rule does), so such closures do reach us; they
             // simply do not need the binding.
-            $result = new ReflectionFunction($closure)->isStatic()
+            $result = (new ReflectionFunction($closure))->isStatic()
                 ? $closure($pid)
                 : $closure->call($this, $pid);
 

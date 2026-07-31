@@ -33,19 +33,19 @@ final readonly class EsrParty
      * Field limits from the QR-bill implementation guidelines. A value that would exceed
      * its limit is cut and marked with an ellipsis, which is counted against the limit.
      */
-    private const int MAX_NAME = 70;
+    private const MAX_NAME = 70;
 
-    private const int MAX_ADDRESS_LINE = 70;
+    private const MAX_ADDRESS_LINE = 70;
 
-    private const int MAX_STREET = 70;
+    private const MAX_STREET = 70;
 
-    private const int MAX_BUILDING_NUMBER = 16;
+    private const MAX_BUILDING_NUMBER = 16;
 
-    private const int MAX_POSTAL_CODE = 16;
+    private const MAX_POSTAL_CODE = 16;
 
-    private const int MAX_CITY = 35;
+    private const MAX_CITY = 35;
 
-    private const string ELLIPSIS = '...';
+    private const ELLIPSIS = '...';
 
     public function __construct(
         public string $name,

@@ -41,7 +41,7 @@ abstract class PDFHelper
      * the QR-bill Style Guide prescribes. Mirrors the default of the drawing primitive,
      * which this signature has to name explicitly.
      */
-    private const float CORNER_RECT_LINE_WIDTH = 0.75 * 25.4 / 72;
+    private const CORNER_RECT_LINE_WIDTH = 0.75 * 25.4 / 72;
 
     public static function addDebugGrid(TCPDF &$pdf): void
     {

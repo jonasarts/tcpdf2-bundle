@@ -16,7 +16,7 @@ side by side. Coming from `tcpdf-bundle`? See [UPGRADE.md](UPGRADE.md).
 [![License](https://poser.pugx.org/jonasarts/tcpdf2-bundle/license)](https://packagist.org/packages/jonasarts/tcpdf2-bundle)
 [![CI](https://github.com/jonasarts/tcpdf2-bundle/actions/workflows/ci.yml/badge.svg)](https://github.com/jonasarts/tcpdf2-bundle/actions/workflows/ci.yml)
 
-Requires PHP 8.4 and Symfony `^7.0 || ^8.0`.
+Requires PHP 8.2 and Symfony `^7.0 || ^8.0`.
 
 Installation
 ------------

@@ -27,9 +27,9 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Types\VAlign;
  */
 abstract class AddressBoxRenderer
 {
-    private const string FONT_LIGHT = 'helvetica';
+    private const FONT_LIGHT = 'helvetica';
 
-    private const string FONT_BOLD = 'helveticaB';
+    private const FONT_BOLD = 'helveticaB';
 
     /**
      * Extra leading between address lines.
@@ -38,24 +38,24 @@ abstract class AddressBoxRenderer
      * factor; the engine takes an absolute amount instead. At 11pt (~3.9 mm) a factor of
      * 1.25 adds roughly one millimetre.
      */
-    private const float LINE_SPACE = 1.0;
+    private const LINE_SPACE = 1.0;
 
     /**
      * Height of one address row, and of the franking row above it.
      */
-    private const float ROW_HEIGHT = 5.0;
+    private const ROW_HEIGHT = 5.0;
 
     /**
      * Gap between the franking row and the first address line.
      */
-    private const float FRANKING_GAP = 3.0;
+    private const FRANKING_GAP = 3.0;
 
     /**
      * Width of the "P.P." mark and of the "POST CH AG" column framing the franking row.
      */
-    private const float FRANKING_MARK_WIDTH = 9.0;
+    private const FRANKING_MARK_WIDTH = 9.0;
 
-    private const float FRANKING_POST_WIDTH = 21.0;
+    private const FRANKING_POST_WIDTH = 21.0;
 
     public static function render(TCPDF $pdf, AddressBoxFormat $format, string $address, ?AddressBoxOptions $options = null): void
     {

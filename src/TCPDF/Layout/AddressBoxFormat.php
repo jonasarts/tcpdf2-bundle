@@ -49,7 +49,7 @@ enum AddressBoxFormat: string
     /**
      * Padding applied inside an envelope window before the address is set.
      */
-    public const float WINDOW_PADDING = 5.0;
+    public const WINDOW_PADDING = 5.0;
 
     /**
      * The envelope window, or the prescribed area, in millimetres.

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-$finder = new PhpCsFixer\Finder()
+$finder = (new PhpCsFixer\Finder())
     ->in([
         __DIR__ . '/src',
         __DIR__ . '/tests',
         __DIR__ . '/tools',
     ]);
 
-return new PhpCsFixer\Config()
+return (new PhpCsFixer\Config())
     ->setRiskyAllowed(true)
     ->setRules([
         '@PER-CS2.0' => true,

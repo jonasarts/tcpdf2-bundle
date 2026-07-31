@@ -31,17 +31,17 @@ abstract class QrPayload
     /**
      * Number of lines in a complete payload - a cheap guard against a field going missing.
      */
-    public const int LINE_COUNT = 34;
+    public const LINE_COUNT = 34;
 
     /**
      * Fields of the "ultimate creditor" block, unused but positionally required.
      */
-    private const int ULTIMATE_CREDITOR_LINES = 7;
+    private const ULTIMATE_CREDITOR_LINES = 7;
 
     /**
      * Blank lines closing the payload after the "EPD" trailer.
      */
-    private const int TRAILING_LINES = 3;
+    private const TRAILING_LINES = 3;
 
     public static function build(
         EsrMode $mode,
