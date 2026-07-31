@@ -60,10 +60,15 @@ abstract class EsrInfoBlocks
             $blocks[] = new EsrInfoBlock('Zusätzliche Informationen', [$bill->subject]);
         }
 
-        $blocks[] = new EsrInfoBlock('Zahlbar durch', $bill->sender->hasName() ? [
-            $bill->sender->name,
-            ...$bill->sender->displayLines($bill->mode),
-        ] : []);
+        // Style Guide, "Präzise Masse für Leerfelder": without a payer in the Swiss QR Code
+        // the heading reads "Zahlbar durch (Name/Adresse)", and the area below it is left
+        // blank for the payer to fill in.
+        $blocks[] = $bill->sender->hasName()
+            ? new EsrInfoBlock('Zahlbar durch', [
+                $bill->sender->name,
+                ...$bill->sender->displayLines($bill->mode),
+            ])
+            : new EsrInfoBlock('Zahlbar durch (Name/Adresse)');
 
         return $blocks;
     }

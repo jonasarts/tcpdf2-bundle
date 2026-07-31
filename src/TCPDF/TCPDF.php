@@ -60,9 +60,15 @@ class TCPDF extends BaseTcpdf
     private const float DEFAULT_FONT_SIZE = 10.0;
 
     /**
-     * Stroke width of the corner marks framing a "fill in by hand" area.
+     * Stroke width of the corner marks framing a "fill in by hand" area: 0.75 pt, as the
+     * QR-bill Style Guide prescribes.
      */
-    private const float CORNER_RECT_LINE_WIDTH = 0.27;
+    private const float CORNER_RECT_LINE_WIDTH = 0.75 * 25.4 / 72;
+
+    /**
+     * Length of each arm of a corner mark. The Style Guide states them as 3 x 3 mm.
+     */
+    private const float CORNER_MARK_ARM = 3.0;
 
     private ?Closure $header_closure = null;
 
@@ -386,8 +392,8 @@ class TCPDF extends BaseTcpdf
      */
     public function drawCornerRect(float $x, float $y, float $width, float $height, float $lineWidth = self::CORNER_RECT_LINE_WIDTH): void
     {
-        $dx = 3;
-        $dy = 2;
+        $dx = self::CORNER_MARK_ARM;
+        $dy = self::CORNER_MARK_ARM;
 
         // tl
         $this->drawLine($x, $y, $x + $dx, $y, $lineWidth);

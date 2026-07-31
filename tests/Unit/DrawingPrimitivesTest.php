@@ -30,8 +30,9 @@ use PHPUnit\Framework\TestCase;
 final class DrawingPrimitivesTest extends TestCase
 {
     /**
-     * The corner marks are 3 mm horizontally and 2 mm vertically, drawn inwards from each
-     * corner. For a 40x30 rectangle at 10/20 that pins every one of the eight segments.
+     * The corner marks are 3 x 3 mm at 0.75 pt, as the QR-bill Style Guide states them
+     * ("Präzise Masse für Leerfelder"), drawn inwards from each corner. For a 40x30
+     * rectangle at 10/20 that pins every one of the eight segments.
      */
     public function testCornerRectDrawsEightSegmentsInwards(): void
     {
@@ -42,17 +43,17 @@ final class DrawingPrimitivesTest extends TestCase
 
         $this->assertSame([
             // top left
-            'drawLine(10.000, 20.000, 13.000, 20.000, 0.270, "black")',
-            'drawLine(10.000, 20.000, 10.000, 22.000, 0.270, "black")',
+            'drawLine(10.000, 20.000, 13.000, 20.000, 0.265, "black")',
+            'drawLine(10.000, 20.000, 10.000, 23.000, 0.265, "black")',
             // top right
-            'drawLine(47.000, 20.000, 50.000, 20.000, 0.270, "black")',
-            'drawLine(50.000, 20.000, 50.000, 22.000, 0.270, "black")',
+            'drawLine(47.000, 20.000, 50.000, 20.000, 0.265, "black")',
+            'drawLine(50.000, 20.000, 50.000, 23.000, 0.265, "black")',
             // bottom left
-            'drawLine(10.000, 50.000, 13.000, 50.000, 0.270, "black")',
-            'drawLine(10.000, 48.000, 10.000, 50.000, 0.270, "black")',
+            'drawLine(10.000, 50.000, 13.000, 50.000, 0.265, "black")',
+            'drawLine(10.000, 47.000, 10.000, 50.000, 0.265, "black")',
             // bottom right
-            'drawLine(47.000, 50.000, 50.000, 50.000, 0.270, "black")',
-            'drawLine(50.000, 48.000, 50.000, 50.000, 0.270, "black")',
+            'drawLine(47.000, 50.000, 50.000, 50.000, 0.265, "black")',
+            'drawLine(50.000, 47.000, 50.000, 50.000, 0.265, "black")',
         ], $pdf->trace);
     }
 

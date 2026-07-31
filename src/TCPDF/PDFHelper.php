@@ -37,9 +37,11 @@ abstract class PDFHelper
     final public const FONT_BOLD = 'helveticaB';
 
     /**
-     * Stroke width of the corner marks framing the "fill in by hand" boxes.
+     * Stroke width of the corner marks framing the "fill in by hand" boxes: 0.75 pt, as
+     * the QR-bill Style Guide prescribes. Mirrors the default of the drawing primitive,
+     * which this signature has to name explicitly.
      */
-    private const float CORNER_RECT_LINE_WIDTH = 0.27;
+    private const float CORNER_RECT_LINE_WIDTH = 0.75 * 25.4 / 72;
 
     public static function addDebugGrid(TCPDF &$pdf): void
     {

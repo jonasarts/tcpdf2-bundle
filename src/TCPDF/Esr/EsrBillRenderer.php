@@ -79,7 +79,9 @@ abstract class EsrBillRenderer
             EsrLayout::FONT_SIZE_RECEIPT,
         );
 
-        // no payer -> fill-in box, placed below the blocks just drawn
+        // No payer -> fill-in box below the blocks just drawn. The 52 mm field spans the
+        // receipt between its 5 mm margins, which is 2 mm wider than the text column starts
+        // out at - see the note on EsrLayout::OUTER_BORDER.
         if (!$bill->sender->hasName()) {
             $pdf->drawCornerRect($x - 2, $y + $blockHeight, EsrLayout::RECEIPT_PAYER_BOX_WIDTH, EsrLayout::RECEIPT_PAYER_BOX_HEIGHT);
         }

@@ -52,7 +52,15 @@ abstract class EsrLayout
     public const float MARGIN = 5.0;
 
     /**
-     * Left and right print border of the page (margin plus 2 mm).
+     * Left and right print border of the page.
+     *
+     * KNOWN DEVIATION: the Style Guide's dimensioned drawing ("Präzise Masse", page 6)
+     * gives the receipt as 5 | 52 | 5 and the payment part's information column as 87 with
+     * a 5 mm right margin — all in red, meaning mandatory. This layout insets the text by
+     * 7 mm instead, which makes the content columns 50 mm and 85 mm rather than 52 mm and
+     * 87 mm. The fill-in fields are placed against the 5 mm margin regardless, since their
+     * sizes are prescribed; that is why the receipt's payer box is drawn 2 mm left of the
+     * text column. Correcting the border shifts every element and is a change of its own.
      */
     public const float OUTER_BORDER = 7.0;
 
