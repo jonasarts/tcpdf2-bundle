@@ -113,9 +113,19 @@ abstract class EsrLayout
     public const float LABEL_HEIGHT = 4.0;
 
     /**
-     * Vertical step from a label to the value below it.
+     * Vertical step from a label to the value below it, in the amount section.
+     *
+     * A label and its value are consecutive lines with no extra space between them - the
+     * 5 mm of air in this layout belongs *after* a block, not inside one. Measured off the
+     * reference layout in the QR-bill Style Guide (page 9, which is drawn 1:1): heading to
+     * value is 9.39 pt there for the amount section and 9.05 pt in the information blocks,
+     * against 23.95 pt from a block's last value to the next heading - so one line advance
+     * plus about 5 mm.
+     *
+     * 3 mm renders at 3.08 mm here, which is that line advance scaled to the type this
+     * bundle uses (one point smaller than the Style Guide's throughout).
      */
-    public const float ROW_HEIGHT = 5.0;
+    public const float ROW_HEIGHT = 3.0;
 
     /**
      * Vertical step past a part title.

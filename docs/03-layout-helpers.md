@@ -75,6 +75,12 @@ The reference is the [Swiss Implementation Guidelines for the QR-bill](https://w
 character set, the reference types and the payload's element list all come from chapter
 4.2.2 and Annex A there.
 
+For anything the guidelines leave to the layout — spacing in particular — the
+[Style Guide QR-Rechnung](https://www.six-group.com/dam/download/banking-services/standardization/qr-bill/style-guide-qr-bill-de.pdf)
+is the reference. Its mock-ups are drawn 1:1, so distances can be measured off them
+directly. A label and its value are consecutive lines; the 5 mm of air belongs after a
+block, not inside one.
+
 > **Deprecated: the combined address type (mode K).** Version 2.3 removed the option for
 > combined address fields; the standard now defines the structured address `"S"` as the
 > only address type. `EsrMode::MODE_K`, `Address::combined()` and the `$…Address1` /

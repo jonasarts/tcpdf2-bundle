@@ -68,6 +68,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The amount section set its value too far below its label.** "CHF" and the amount sat
+  5.08 mm under the "Währung" / "Betrag" headings, where the reference layout in the
+  QR-bill Style Guide has them as consecutive lines, 3.31 mm apart at its type sizes. The
+  5 mm belongs after a block, not between a label and its value. `EsrLayout::ROW_HEIGHT`
+  is now 3 mm, rendering at 3.08 mm; the amount rows move up 2 mm and nothing else changes.
 - **The reference line is now empty whenever the reference type is `NON`.** A reference of
   the literal string `"0"` counted as absent — correctly, it is not a valid reference — but
   was still written into the payload, which the standard forbids: "The element must not be
