@@ -50,7 +50,7 @@ abstract class EsrHtmlBlocks
             ...$bill->recipient->displayLines($bill->mode),
         ]);
 
-        if ($bill->hasReference) {
+        if ($bill->hasReference()) {
             $html .= self::heading('Referenz', $headingSize);
             $html .= self::paragraph([$bill->referenceFormatted]);
         }

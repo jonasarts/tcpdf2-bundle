@@ -59,6 +59,8 @@ Swiss QR-bill logic:
 - `AddressBoxTest` / `HeaderFooterTest` — layout helpers, their millimetre coordinates
   and the debug frame.
 - `EsrPartyTest` — field limits, name trimming and the per-mode QR-bill address lines.
+- `ReferenceTypeTest` — the three reference types (QRR / SCOR / NON), the account each
+  one selects and how each is printed.
 - `BankingUtilsTest` — ESR reference-number generation and validation.
 - `QrPayloadTest` — the SPC QR payload (K-/S-mode), escaping and edge cases.
 - `EsrLayoutTest` — a golden-file regression on the whole QR-bill layout, recorded

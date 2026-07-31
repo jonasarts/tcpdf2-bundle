@@ -75,13 +75,15 @@ The reference is the [Swiss Implementation Guidelines for the QR-bill](https://w
 character set, the reference types and the payload's element list all come from chapter
 4.2.2 and Annex A there.
 
-> **Note on the combined address type.** Version 2.3 removed the option for combined
-> address fields; the standard now defines only the structured address `"S"`.
-> `EsrMode::MODE_K` and `Address::combined()` still work in this bundle but no longer
-> produce a conforming bill. Prefer `Address::structured()` for new code.
+> **Deprecated: the combined address type (mode K).** Version 2.3 removed the option for
+> combined address fields; the standard now defines the structured address `"S"` as the
+> only address type. `EsrMode::MODE_K`, `Address::combined()` and the `$…Address1` /
+> `$…Address2` parameters of the positional API still work and are still tested, but a
+> bill rendered that way no longer conforms to the standard in force. Use
+> `Address::structured()` / `EsrMode::MODE_S`.
 >
-> The third reference type `SCOR` (ISO 11649 Creditor Reference) is not implemented;
-> this bundle writes `QRR` with a QR-IBAN and `NON` otherwise.
+> Nothing emits a runtime deprecation: this sits on the rendering path of every bill, so
+> a notice per call would be noise. Removal is planned for the next major version.
 
 `TCPDF\Esr\EsrBillRenderer` is the rendering core. Both entry points reach it the same
 way: they build an `EsrBill` and hand it over.
@@ -113,9 +115,36 @@ $payment = new EsrPayment(
 $pdf->addEsrPaymentPage($payment, $recipient, $sender);
 ```
 
-Use `Address::combined($name, $line1, $line2, $cc)` for mode K (free-form address lines)
-and `Address::structured(...)` for mode S (street/building/postal/city). The country code
-is validated (ISO-3166 alpha-2) by the `Address` constructor.
+Use `Address::structured(...)` for the structured address (street/building/postal/city).
+The country code is validated (ISO-3166 alpha-2) by the `Address` constructor.
+
+### Reference types
+
+The reference type is not selected by the caller — it follows from the reference itself,
+and with it the account the bill is settled through:
+
+| `EsrPayment::$reference` | Type | Account used | Printed as |
+|---|---|---|---|
+| 27 digits | `QRR` | `$qrIban` | blocks of 5, grouped from the right |
+| starts with `RF` | `SCOR` | `$iban` | blocks of 4, grouped from the left |
+| empty or `null` | `NON` | `$iban` | no reference block |
+
+`SCOR` is the Creditor Reference per ISO 11649 — 5 to 25 alphanumeric characters, `RF`
+followed by two check digits computed modulo 97-10. The standard forbids combining it
+with a QR-IBAN, which is why the plain IBAN is selected automatically:
+
+```php
+$payment = new EsrPayment(
+    mode: EsrMode::MODE_S,
+    qrIban: 'CH44 3199 9123 0008 8901 2',
+    iban: 'CH58 0079 1123 0008 8901 2',
+    amount: 199700,
+    reference: 'RF18539007547034',   // -> SCOR, settled through $iban
+);
+```
+
+`TCPDF\Enum\ReferenceType` exposes the same logic (`detect()`, `usesQrIban()`,
+`printBlockSize()`) if you need it outside the renderer.
 
 Party names are trimmed; a payer whose name is empty (or only whitespace) turns the
 amount and address areas into corner-marked fields to be filled in by hand.

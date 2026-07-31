@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
 
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\ReferenceType;
 
 /**
  * The Swiss Payments Code (SPC) payload encoded into the QR code.
@@ -51,6 +52,8 @@ abstract class QrPayload
         ?string $reference,
         ?string $subject,
     ): string {
+        $referenceType = ReferenceType::detect($reference);
+
         $lines = [
             'SPC',                                                  // QRType
             '0200',                                                 // Version
@@ -63,10 +66,10 @@ abstract class QrPayload
             'CHF',
             $mode->value,                                           // Debtor address type
             ...$sender->payloadLines($mode),
-            self::hasReference($reference) ? 'QRR' : 'NON',
+            $referenceType->value,
             // "The element must not be filled in for the reference type NON"
             // (Implementation Guidelines 2.3, 4.2.2, element Ref)
-            self::hasReference($reference) ? (string) $reference : '',
+            $referenceType->hasReference() ? trim((string) $reference) : '',
             $subject ?? '',
             'EPD',                                                  // End payment data
             ...array_fill(0, self::TRAILING_LINES, ''),
@@ -81,17 +84,5 @@ abstract class QrPayload
     private static function amount(?int $amount): string
     {
         return $amount ? sprintf('%0.2f', $amount / 100) : '';
-    }
-
-    /**
-     * Whether the bill carries a structured reference.
-     *
-     * The standard permits three types: "QRR" with a QR-IBAN, and "SCOR" (ISO 11649
-     * Creditor Reference) or "NON" with a plain IBAN. This bundle implements QRR and NON;
-     * SCOR is not supported.
-     */
-    private static function hasReference(?string $reference): bool
-    {
-        return !in_array($reference, [null, '', '0'], true);
     }
 }

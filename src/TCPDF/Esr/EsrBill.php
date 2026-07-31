@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
 
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\ReferenceType;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Utils\BankingUtils;
 
 /**
@@ -42,9 +43,9 @@ final readonly class EsrBill
         /** The same account in groups of four, as printed. */
         public string $ibanFormatted,
         public string $reference,
-        /** The reference in groups of five, as printed; empty without a reference. */
+        /** The reference grouped as printed; empty without a reference. */
         public string $referenceFormatted,
-        public bool $hasReference,
+        public ReferenceType $referenceType,
         public string $subject,
         public ?int $amount,
         /** The amount as printed next to "CHF"; "0.00" for an open bill. */
@@ -63,10 +64,10 @@ final readonly class EsrBill
         ?string $subject,
     ): self {
         $reference = trim($reference ?? '');
-        $hasReference = '' !== $reference && '0' !== $reference;
+        $referenceType = ReferenceType::detect($reference);
 
-        // a QR reference is settled through the QR-IBAN, anything else through the plain one
-        $account = $hasReference ? $qrIban : $iban;
+        // only the QR reference is settled through the QR-IBAN
+        $account = $referenceType->usesQrIban() ? $qrIban : $iban;
 
         return new self(
             $mode,
@@ -76,12 +77,22 @@ final readonly class EsrBill
             implode(' ', str_split($account, 4)),
             $reference,
             // the QR reference no longer carries the banking customer identification (no bic)
-            $hasReference ? BankingUtils::breakStringIntoBlocks($reference, 5, true) : '',
-            $hasReference,
+            $referenceType->hasReference()
+                ? BankingUtils::breakStringIntoBlocks($reference, $referenceType->printBlockSize(), $referenceType->printAlignsFromRight())
+                : '',
+            $referenceType,
             mb_strimwidth(trim($subject ?? ''), 0, self::MAX_SUBJECT, self::ELLIPSIS, 'UTF-8'),
             $amount,
             $amount ? sprintf('%0.2f', $amount / 100) : '0.00',
         );
+    }
+
+    /**
+     * Whether a reference is printed and encoded.
+     */
+    public function hasReference(): bool
+    {
+        return $this->referenceType->hasReference();
     }
 
     public function hasSubject(): bool

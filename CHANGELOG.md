@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`SCOR` — the Creditor Reference (ISO 11649) — is now supported.** A reference starting
+  with `RF` is recognised as one, encoded with the `SCOR` code, settled through the plain
+  IBAN (the standard forbids a QR-IBAN here) and printed in blocks of four rather than the
+  QR reference's blocks of five. `TCPDF\Enum\ReferenceType` carries the rules; no caller
+  has to select the type, it follows from the reference.
 - `TCPDF\Layout\AddressBoxFormat` and `AddressBoxRenderer`. The enum carries each
   format's millimetre area and whether it is an envelope window the bundle lays out or an
   area prescribed by a print service; the renderer does the placing. The five positional
@@ -33,6 +38,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fields, the column widths) as named constants. `addQrCodeEsr()` now reads as layout
   instead of as arithmetic such as `46 + 5 + 5` or `$r_w - $p - $leftBorder`. Purely a
   renaming of existing values — the rendered output is byte-identical.
+
+### Deprecated
+
+- **The combined address type (mode K).** The Swiss Implementation Guidelines 2.3, in
+  force since 21 November 2025, removed the option for combined address fields; the
+  structured address is now the only address type the standard defines. `EsrMode::MODE_K`,
+  `Address::combined()` and the `$recipientAddress1/2` / `$senderAddress1/2` parameters
+  still work and remain tested, but a bill rendered that way no longer conforms. Use
+  `EsrMode::MODE_S` with `Address::structured()`. Removal is planned for the next major.
+  Nothing emits a runtime deprecation — this sits on the rendering path of every bill.
 
 ### Changed
 
