@@ -114,12 +114,36 @@ abstract class EsrLayout
     public const float PAYMENT_INFO_WIDTH = self::A4_WIDTH - self::PAYMENT_INFO_X - self::OUTER_BORDER;
 
     /**
-     * Height available for the payment part's information block: everything above the
-     * amount row.
+     * Height available for the payment part's information column.
+     *
+     * The column sits beside the title rather than below it, so it starts at the top
+     * margin and runs to the amount section: 105 - 5 margin - 22 amount - 10 further
+     * information - 5 margin = 63 mm. The Style Guide's worked examples bear that out -
+     * their information columns start 5 mm below the fold and the fullest of them reaches
+     * 67 mm, just short of the amount section at 68 mm.
+     *
+     * The receipt is different: its column does start below the title area, which is why
+     * {@see RECEIPT_INFO_HEIGHT} is 56 mm rather than 63.
      */
-    public const float PAYMENT_INFO_HEIGHT = self::PART_HEIGHT - 2 * self::MARGIN - self::AMOUNT_ROW_HEIGHT;
+    public const float PAYMENT_INFO_HEIGHT = self::PART_HEIGHT
+        - 2 * self::MARGIN
+        - self::PAYMENT_AMOUNT_ROW_HEIGHT
+        - self::FURTHER_INFO_HEIGHT;
 
-    public const float AMOUNT_ROW_HEIGHT = 19.0;
+    /**
+     * Heights of the amount section, which the two parts do not share: the Style Guide's
+     * dimensioned drawing ("Präzise Masse", page 6) gives the receipt 14 mm and the
+     * payment part 22 mm.
+     */
+    public const float RECEIPT_AMOUNT_ROW_HEIGHT = 14.0;
+
+    public const float PAYMENT_AMOUNT_ROW_HEIGHT = 22.0;
+
+    /**
+     * The payment part's "Weitere Informationen" area below the amount section. Nothing is
+     * written into it yet; it is reserved so the column above it ends where it should.
+     */
+    public const float FURTHER_INFO_HEIGHT = 10.0;
 
     // endregion
 
@@ -176,9 +200,13 @@ abstract class EsrLayout
     public const float BLOCK_GAP_RATIO = 1.31;
 
     /**
-     * Vertical step past a part title.
+     * Height of the title area, and therefore the step from the title to what follows.
+     *
+     * The dimensioned drawing gives both parts 5 mm of margin and then 7 mm of title, so
+     * the receipt's information column starts 12 mm below the fold and the payment part's
+     * QR code 17 mm below it.
      */
-    public const float TITLE_HEIGHT = 5.0;
+    public const float TITLE_HEIGHT = 7.0;
 
     /**
      * Width of the "CHF" currency column.
@@ -239,9 +267,9 @@ abstract class EsrLayout
     public const float PAYMENT_AMOUNT_BOX_OFFSET_Y = 5.3;
 
     /**
-     * Height of the right-aligned "Annahmestelle" row.
+     * Height of the receipt's "Annahmestelle" area, the last 18 mm above its margin.
      */
-    public const float ACCEPTANCE_POINT_HEIGHT = 19.0;
+    public const float ACCEPTANCE_POINT_HEIGHT = 18.0;
 
     // endregion
 

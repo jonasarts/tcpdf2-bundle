@@ -117,8 +117,8 @@ abstract class EsrBillRenderer
             EsrLayout::RECEIPT_AMOUNT_BOX_HEIGHT,
         );
 
-        // - Annahmestelle, below the amount box just drawn
-        $y += 15;
+        // - Annahmestelle, below the amount section
+        $y += EsrLayout::RECEIPT_AMOUNT_ROW_HEIGHT;
         $pdf->setFont('helvetica', 'B', EsrLayout::FONT_SIZE_RECEIPT_LABEL);
         $pdf->drawText('Annahmestelle  ', $x, $y, $contentWidth, EsrLayout::ACCEPTANCE_POINT_HEIGHT, 'R');
     }
