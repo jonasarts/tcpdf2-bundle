@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.2.1] - 2026-07-31
+
+Republishes 8.2.0 under a version Packagist can pick up. The 8.2.0 tag was moved
+after it had already been published, and Packagist kept the reference it first saw,
+so the listed 8.2.0 points at a commit one behind the tag. The installed package is
+byte-identical either way — the only difference is `rector.php`, which is
+`export-ignore`d and never ships. Nothing in the library changed.
+
 ## [8.2.0] - 2026-07-31
 
 The QR-bill rendering is restructured and corrected against the
