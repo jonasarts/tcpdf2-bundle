@@ -173,6 +173,25 @@ You do not need any of them to render a bill — `addQrCodeEsr()` and the DTO AP
 for you — but `QrPayload::build()` is useful to obtain the payload without drawing
 anything.
 
+### Outer print border
+
+The Style Guide's dimensioned drawing states the receipt as `5 | 52 | 5` and the payment
+part's information column as `87` with a 5 mm margin, in red and therefore mandatory. That
+is the default.
+
+Printers differ, though: where the non-printable edge is wider than 5 mm the receipt comes
+out cut off. Widen the border per document, and the text moves inwards while the columns
+lose the same millimetres:
+
+```php
+$pdf = TCPDF::createA4();
+$pdf->setEsrOuterBorder(7.0);   // 5.0 to 15.0 mm, default 5.0
+```
+
+The prescribed fill-in fields — 52 × 20 and 30 × 10 mm on the receipt, 65 × 25 and
+40 × 15 mm on the payment part — keep their position and size regardless, since those are
+fixed by the standard.
+
 ### Type sizes
 
 Chapter 3.4 prescribes the receipt exactly — 6 pt bold headings, 8 pt values — and gives

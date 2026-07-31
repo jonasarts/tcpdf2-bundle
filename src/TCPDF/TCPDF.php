@@ -86,6 +86,11 @@ class TCPDF extends BaseTcpdf
     private array $currentFont;
 
     /**
+     * Outer print border of the QR-bill, see {@see setEsrOuterBorder()}.
+     */
+    private float $esrOuterBorder = EsrLayout::OUTER_BORDER;
+
+    /**
      * @param string        $orientation       'P' (portrait) or 'L' (landscape)
      * @param string        $unit              measurement unit, 'mm' by default
      * @param string        $format            page format name, see {@see FORMATS}
@@ -461,6 +466,36 @@ class TCPDF extends BaseTcpdf
         }
 
         $this->page->addContent($content);
+    }
+
+    /**
+     * Widen the QR-bill's outer print border.
+     *
+     * The standard prescribes 5 mm, which is the default. Printers whose non-printable
+     * edge is wider than that cut the receipt off; passing a larger value moves the text
+     * inwards so it survives. The prescribed fill-in fields keep their position and size
+     * either way, and the columns lose the millimetres the border gains.
+     *
+     * @param float $millimetres between {@see EsrLayout::OUTER_BORDER_MIN} and
+     *                           {@see EsrLayout::OUTER_BORDER_MAX}
+     *
+     * @throws InvalidArgumentException if the value is outside that range
+     */
+    public function setEsrOuterBorder(float $millimetres): void
+    {
+        if ($millimetres < EsrLayout::OUTER_BORDER_MIN || $millimetres > EsrLayout::OUTER_BORDER_MAX) {
+            throw new InvalidArgumentException(sprintf('The QR-bill outer border must be between %g and %g mm, got %g.', EsrLayout::OUTER_BORDER_MIN, EsrLayout::OUTER_BORDER_MAX, $millimetres));
+        }
+
+        $this->esrOuterBorder = $millimetres;
+    }
+
+    /**
+     * The outer print border the QR-bill is rendered with.
+     */
+    public function getEsrOuterBorder(): float
+    {
+        return $this->esrOuterBorder;
     }
 
     /**

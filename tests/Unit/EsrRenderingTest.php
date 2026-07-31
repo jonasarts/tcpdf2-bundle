@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
+use InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
@@ -104,6 +105,80 @@ final class EsrRenderingTest extends TestCase
 
         $this->assertStringStartsWith('%PDF-', $pdf->getOutPDFString());
         $this->assertSame(1, $pdf->getNumPages(), 'the page variant starts the bill on its own page');
+    }
+
+    /**
+     * The outer print border defaults to the prescribed 5 mm, which gives the receipt the
+     * 52 mm content column the Style Guide's dimensioned drawing states.
+     */
+    public function testOuterBorderDefaultsToThePrescribedFiveMillimetres(): void
+    {
+        $pdf = new TracingTCPDF();
+
+        $this->assertSame(5.0, $pdf->getEsrOuterBorder());
+        $this->assertSame(52.0, EsrLayout::receiptContentWidth($pdf->getEsrOuterBorder()));
+        $this->assertSame(87.0, EsrLayout::paymentInfoWidth($pdf->getEsrOuterBorder()));
+    }
+
+    /**
+     * Widening the border moves the text inwards for printers whose non-printable edge
+     * would cut the receipt off, and narrows the columns by the same amount.
+     */
+    public function testWideningTheOuterBorderMovesTheTextInwards(): void
+    {
+        $pdf = new TracingTCPDF();
+        $pdf->setEsrOuterBorder(7.0);
+        $pdf->startTrace();
+
+        PDFHelper::addEsrPayment(
+            $pdf,
+            $this->payment(199700, '210000000003139471430009017'),
+            $this->recipient(),
+            $this->payer(),
+        );
+
+        $this->assertContains('drawText("Empfangsschein", 7.000, 197.000, 50.000, 4.000, "L")', $pdf->trace);
+        $this->assertContains('drawImage("schere.png", 7.000, 187.000, 5.000, null)', $pdf->trace);
+    }
+
+    /**
+     * The prescribed fill-in fields keep their position whatever the border is - their
+     * sizes are fixed, so they stay anchored to the part's 5 mm margin.
+     */
+    public function testFillInFieldsIgnoreTheOuterBorder(): void
+    {
+        $traces = [];
+
+        foreach ([5.0, 7.0] as $border) {
+            $pdf = new TracingTCPDF();
+            $pdf->setEsrOuterBorder($border);
+            $pdf->startTrace();
+
+            $pdf->drawCornerRect(EsrLayout::MARGIN, 100, EsrLayout::RECEIPT_PAYER_BOX_WIDTH, EsrLayout::RECEIPT_PAYER_BOX_HEIGHT);
+
+            $traces[] = $pdf->trace;
+        }
+
+        $this->assertSame($traces[0], $traces[1]);
+        $this->assertStringStartsWith('drawLine(5.000,', $traces[0][0]);
+    }
+
+    #[DataProvider('rejectedBorderProvider')]
+    public function testOuterBorderOutsideTheAcceptedRangeIsRejected(float $border): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('outer border must be between 5 and 15 mm');
+
+        new TracingTCPDF()->setEsrOuterBorder($border);
+    }
+
+    /**
+     * @return iterable<string, array{0: float}>
+     */
+    public static function rejectedBorderProvider(): iterable
+    {
+        yield 'below the prescribed margin' => [4.9];
+        yield 'wider than the column can take' => [15.1];
     }
 
     /**

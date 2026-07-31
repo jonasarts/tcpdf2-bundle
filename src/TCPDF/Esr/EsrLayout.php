@@ -52,26 +52,52 @@ abstract class EsrLayout
     public const float MARGIN = 5.0;
 
     /**
-     * Left and right print border of the page.
+     * Outer print border: how far the text is inset from the page edges.
      *
-     * KNOWN DEVIATION: the Style Guide's dimensioned drawing ("Präzise Masse", page 6)
-     * gives the receipt as 5 | 52 | 5 and the payment part's information column as 87 with
-     * a 5 mm right margin — all in red, meaning mandatory. This layout insets the text by
-     * 7 mm instead, which makes the content columns 50 mm and 85 mm rather than 52 mm and
-     * 87 mm. The fill-in fields are placed against the 5 mm margin regardless, since their
-     * sizes are prescribed; that is why the receipt's payer box is drawn 2 mm left of the
-     * text column. Correcting the border shifts every element and is a change of its own.
+     * The Style Guide's dimensioned drawing ("Präzise Masse", page 6) gives the receipt as
+     * 5 | 52 | 5 and the payment part's information column as 87 with a 5 mm margin, in
+     * red and therefore mandatory - so 5 mm is the default.
+     *
+     * It is adjustable through {@see TCPDF::setEsrOuterBorder()} because printers differ:
+     * where the non-printable edge is wider than 5 mm, the receipt comes out cut off, and
+     * a larger border is the lesser evil. The prescribed fill-in fields stay at the 5 mm
+     * margin either way, since their sizes are fixed.
      */
-    public const float OUTER_BORDER = 7.0;
+    public const float OUTER_BORDER = 5.0;
+
+    /**
+     * Range accepted for the outer border. Below 5 mm the layout would undercut the
+     * margin the standard prescribes; far above it the columns become too narrow to hold
+     * an address.
+     */
+    public const float OUTER_BORDER_MIN = 5.0;
+
+    public const float OUTER_BORDER_MAX = 15.0;
 
     // endregion
 
     // region content columns
 
     /**
-     * Usable width of the receipt column.
+     * Usable width of the receipt column at the default border: 52 mm, as prescribed.
      */
     public const float RECEIPT_CONTENT_WIDTH = self::RECEIPT_WIDTH - self::MARGIN - self::OUTER_BORDER;
+
+    /**
+     * Usable width of the receipt column for a given outer border.
+     */
+    public static function receiptContentWidth(float $outerBorder): float
+    {
+        return self::RECEIPT_WIDTH - self::MARGIN - $outerBorder;
+    }
+
+    /**
+     * Usable width of the payment part's information column for a given outer border.
+     */
+    public static function paymentInfoWidth(float $outerBorder): float
+    {
+        return self::A4_WIDTH - self::PAYMENT_INFO_X - $outerBorder;
+    }
 
     /**
      * Height reserved for the receipt's information block. Mirrors the vertical rhythm of

@@ -35,36 +35,39 @@ abstract class EsrBillRenderer
      */
     public static function render(TCPDF $pdf, EsrBill $bill, string $scissorsAsset, string $crossAsset): void
     {
-        self::drawSeparators($pdf, $scissorsAsset);
-        self::drawReceipt($pdf, $bill);
-        self::drawPaymentPart($pdf, $bill, $crossAsset);
+        $outerBorder = $pdf->getEsrOuterBorder();
+
+        self::drawSeparators($pdf, $scissorsAsset, $outerBorder);
+        self::drawReceipt($pdf, $bill, $outerBorder);
+        self::drawPaymentPart($pdf, $bill, $crossAsset, $outerBorder);
     }
 
     /**
      * The tear-off fold line, the split between the two parts, and the scissors glyph.
      */
-    private static function drawSeparators(TCPDF $pdf, string $scissorsAsset): void
+    private static function drawSeparators(TCPDF $pdf, string $scissorsAsset, float $outerBorder): void
     {
         $y = EsrLayout::TOP;
 
         $pdf->drawLine(0, $y, EsrLayout::A4_WIDTH, $y);
         $pdf->drawLine(EsrLayout::RECEIPT_WIDTH, $y, EsrLayout::RECEIPT_WIDTH, EsrLayout::A4_HEIGHT);
 
-        $pdf->drawImage($scissorsAsset, EsrLayout::OUTER_BORDER, $y - EsrLayout::SCISSORS_SIZE, EsrLayout::SCISSORS_SIZE);
+        $pdf->drawImage($scissorsAsset, $outerBorder, $y - EsrLayout::SCISSORS_SIZE, EsrLayout::SCISSORS_SIZE);
     }
 
     /**
      * Empfangsschein - the left part the payer keeps.
      */
-    private static function drawReceipt(TCPDF $pdf, EsrBill $bill): void
+    private static function drawReceipt(TCPDF $pdf, EsrBill $bill, float $outerBorder): void
     {
-        $x = EsrLayout::OUTER_BORDER;
+        $x = $outerBorder;
+        $contentWidth = EsrLayout::receiptContentWidth($outerBorder);
         $y = EsrLayout::TOP;
 
         // - Titel
         $y += EsrLayout::MARGIN;
         $pdf->setFont('helvetica', 'B', EsrLayout::FONT_SIZE_TITLE);
-        $pdf->drawText('Empfangsschein', $x, $y, EsrLayout::RECEIPT_CONTENT_WIDTH, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText('Empfangsschein', $x, $y, $contentWidth, EsrLayout::LABEL_HEIGHT);
         $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_RECEIPT);
 
         // - Angaben
@@ -74,23 +77,23 @@ abstract class EsrBillRenderer
             EsrInfoBlocks::receipt($bill),
             $x,
             $y,
-            EsrLayout::RECEIPT_CONTENT_WIDTH,
+            $contentWidth,
             EsrLayout::FONT_SIZE_RECEIPT_HEADING,
             EsrLayout::FONT_SIZE_RECEIPT,
         );
 
-        // No payer -> fill-in box below the blocks just drawn. The 52 mm field spans the
-        // receipt between its 5 mm margins, which is 2 mm wider than the text column starts
-        // out at - see the note on EsrLayout::OUTER_BORDER.
+        // No payer -> fill-in box below the blocks just drawn. Its 52 mm span the receipt
+        // between its prescribed 5 mm margins, so it is anchored there rather than at the
+        // text border, which the caller may have widened for their printer.
         if (!$bill->sender->hasName()) {
-            $pdf->drawCornerRect($x - 2, $y + $blockHeight, EsrLayout::RECEIPT_PAYER_BOX_WIDTH, EsrLayout::RECEIPT_PAYER_BOX_HEIGHT);
+            $pdf->drawCornerRect(EsrLayout::MARGIN, $y + $blockHeight, EsrLayout::RECEIPT_PAYER_BOX_WIDTH, EsrLayout::RECEIPT_PAYER_BOX_HEIGHT);
         }
 
         // - Betrag
         $y += EsrLayout::RECEIPT_INFO_HEIGHT;
         $pdf->setFont('helvetica', 'B', EsrLayout::FONT_SIZE_RECEIPT_LABEL);
-        $pdf->drawText('Währung', $x, $y, EsrLayout::RECEIPT_CONTENT_WIDTH, EsrLayout::LABEL_HEIGHT);
-        $pdf->drawText('Betrag', EsrLayout::RECEIPT_AMOUNT_X, $y, EsrLayout::RECEIPT_CONTENT_WIDTH, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText('Währung', $x, $y, $contentWidth, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText('Betrag', EsrLayout::RECEIPT_AMOUNT_X, $y, $contentWidth, EsrLayout::LABEL_HEIGHT);
         $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_RECEIPT);
         $pdf->drawText('CHF', $x, $y + self::headingAdvance(EsrLayout::FONT_SIZE_RECEIPT), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
 
@@ -105,14 +108,15 @@ abstract class EsrBillRenderer
         // - Annahmestelle, below the amount box just drawn
         $y += 15;
         $pdf->setFont('helvetica', 'B', EsrLayout::FONT_SIZE_RECEIPT_LABEL);
-        $pdf->drawText('Annahmestelle  ', $x, $y, EsrLayout::RECEIPT_CONTENT_WIDTH, EsrLayout::ACCEPTANCE_POINT_HEIGHT, 'R');
+        $pdf->drawText('Annahmestelle  ', $x, $y, $contentWidth, EsrLayout::ACCEPTANCE_POINT_HEIGHT, 'R');
     }
 
     /**
      * Zahlteil - the right part, carrying the QR code.
      */
-    private static function drawPaymentPart(TCPDF $pdf, EsrBill $bill, string $crossAsset): void
+    private static function drawPaymentPart(TCPDF $pdf, EsrBill $bill, string $crossAsset, float $outerBorder): void
     {
+        $infoWidth = EsrLayout::paymentInfoWidth($outerBorder);
         $x = EsrLayout::RECEIPT_WIDTH + EsrLayout::MARGIN;
         $y = EsrLayout::TOP;
 
@@ -150,7 +154,7 @@ abstract class EsrBillRenderer
             EsrInfoBlocks::payment($bill),
             EsrLayout::PAYMENT_INFO_X,
             $y,
-            EsrLayout::PAYMENT_INFO_WIDTH,
+            $infoWidth,
             EsrLayout::FONT_SIZE_PAYMENT_HEADING,
             EsrLayout::FONT_SIZE_PAYMENT,
         );
