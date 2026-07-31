@@ -458,6 +458,17 @@ class TCPDF extends BaseTcpdf
     }
 
     /**
+     * Width in millimetres that the given text occupies in the selected font.
+     *
+     * Exposes the engine's own measurement, which is what makes it possible to break lines
+     * to an exact column width instead of handing the job to the HTML renderer.
+     */
+    public function measureTextWidth(string $text): float
+    {
+        return $this->getStringWidth($text);
+    }
+
+    /**
      * Height in millimetres that the given HTML occupies at the given width.
      *
      * The result follows the currently selected font: select the same face and size the

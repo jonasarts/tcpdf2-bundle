@@ -24,9 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   applies its own country-code check and builds the value objects.
 - `TCPDF::drawCornerRect()` — the corner marks framing a fill-in area, as a drawing
   primitive next to `drawRect()`. `PDFHelper::drawCornerRect()` forwards to it and stays.
-- `TCPDF\Esr\EsrHtmlBlocks` renders the printed information blocks. The receipt and the
-  payment part showed the same content through ~85 lines of copy-paste; one definition now
-  serves both, parameterised by heading size and whether the subject is included.
+- `TCPDF\Esr\EsrInfoBlocks` and `EsrInfoBlock` describe the information section as the
+  labelled blocks it consists of. The receipt and the payment part showed the same content
+  through ~85 lines of copy-paste; one definition now serves both.
+- `TCPDF::measureTextWidth()` exposes the engine's text measurement, which is what lets
+  the renderer break lines to an exact column width.
 - `TCPDF\Esr\EsrParty`, `EsrBill` and `QrPayload` carry the QR-bill's data handling.
   `EsrParty` holds one party with its fields cut to the permitted lengths and resolves the
   address lines per mode; `EsrBill` normalises account, reference, amount and subject once;
@@ -62,17 +64,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so a creditor name with surrounding whitespace kept it — and lost that many characters
   to the field limit. A whitespace-only payer name now correctly counts as absent and
   yields the fill-in field.
-- The `style` attributes in the printed blocks are written consistently as
-  `font-size: 6pt`; three of the seven headings previously omitted the space. Rendering is
-  unaffected (verified: identical measured block heights before and after).
 
 ### Fixed
 
+- **The information blocks are drawn line by line instead of as an HTML cell.** The HTML
+  renderer put about 19.6 pt between a heading and the values it labels, where the Style
+  Guide's reference layout has them one line apart — the air belongs between blocks. The
+  cost was roughly 14 mm per part, and it could not be styled away: a paragraph boundary
+  costs that space regardless of the tag or of any margin declaration. The headings are
+  also bold now, as chapter 3.4 requires; `<b>` and `font-weight` had no effect through
+  the HTML path. Lines too wide for their column are broken to width.
+- **The payment part now uses the 10/8 pt chapter 3.4 recommends** instead of 9/7 pt.
+  Those sizes did not fit while the blocks were set as HTML; with the excess spacing gone
+  a fully populated bill leaves room to spare. The receipt keeps the 8/6 pt the chapter
+  prescribes outright.
 - **The amount section set its value too far below its label.** "CHF" and the amount sat
   5.08 mm under the "Währung" / "Betrag" headings, where the reference layout in the
-  QR-bill Style Guide has them as consecutive lines, 3.31 mm apart at its type sizes. The
-  5 mm belongs after a block, not between a label and its value. `EsrLayout::ROW_HEIGHT`
-  is now 3 mm, rendering at 3.08 mm; the amount rows move up 2 mm and nothing else changes.
+  QR-bill Style Guide has them as consecutive lines. The 5 mm belongs after a block, not
+  between a label and its value. The amount rows now follow the same line advance as the
+  information blocks, measured against the reference.
 - **The reference line is now empty whenever the reference type is `NON`.** A reference of
   the literal string `"0"` counted as absent — correctly, it is not a valid reference — but
   was still written into the payload, which the standard forbids: "The element must not be

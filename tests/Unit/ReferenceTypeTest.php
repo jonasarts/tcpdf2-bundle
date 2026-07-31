@@ -17,7 +17,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\ReferenceType;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrBill;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrHtmlBlocks;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrInfoBlocks;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrParty;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -102,15 +102,19 @@ final class ReferenceTypeTest extends TestCase
 
         $this->assertSame('', $bill->referenceFormatted);
         $this->assertFalse($bill->hasReference());
-        $this->assertStringNotContainsString('Referenz', EsrHtmlBlocks::payment($bill));
+        $this->assertSame(
+            ['Konto / Zahlbar an', 'Zahlbar durch'],
+            array_map(static fn ($block) => $block->heading, EsrInfoBlocks::payment($bill)),
+        );
     }
 
     public function testCreditorReferenceIsPrintedUnderItsHeading(): void
     {
-        $html = EsrHtmlBlocks::payment($this->bill('RF18539007547034'));
+        $blocks = EsrInfoBlocks::payment($this->bill('RF18539007547034'));
+        $reference = array_values(array_filter($blocks, static fn ($block) => 'Referenz' === $block->heading));
 
-        $this->assertStringContainsString('Referenz', $html);
-        $this->assertStringContainsString('RF18 5390 0754 7034', $html);
+        $this->assertCount(1, $reference);
+        $this->assertSame(['RF18 5390 0754 7034'], $reference[0]->lines);
     }
 
     /**

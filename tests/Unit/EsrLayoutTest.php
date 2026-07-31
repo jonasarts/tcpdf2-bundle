@@ -25,8 +25,8 @@ use PHPUnit\Framework\TestCase;
  * Golden-file regression on the Swiss QR-bill layout.
  *
  * Every millimetre of the bill is a contract with the QR-bill standard. This test freezes
- * the complete, ordered sequence of drawing calls plus the printed HTML, so the rendering
- * can be restructured with a diff to review rather than a PDF to eyeball.
+ * the complete, ordered sequence of drawing calls, so the rendering can be restructured
+ * with a diff to review rather than a PDF to eyeball.
  *
  * The five scenarios between them exercise every branch: both address modes, both amount
  * states (printed vs. corner-marked box), reference present vs. absent (which also
@@ -101,7 +101,7 @@ final class EsrLayoutTest extends TestCase
         ]];
 
         // open bill: no amount, no reference, no payer - every "else" branch, plus a
-        // recipient name that has to be HTML-escaped in the printed blocks
+        // recipient name carrying characters that must survive into the printed lines
         yield 'open' => ['esr_layout_s_open', [
             'mode' => 'S',
             'recipientName' => 'Robert Schneider AG & Co.',
@@ -156,8 +156,8 @@ final class EsrLayoutTest extends TestCase
         ]];
 
         // a named payer whose structured address is empty. Mode S emits its two address
-        // lines unconditionally, so this renders empty <br> lines where mode K would omit
-        // them - an asymmetry the printed blocks have always had.
+        // lines unconditionally, so this renders empty lines where mode K would omit them -
+        // an asymmetry the printed blocks have always had.
         yield 'structured without payer address' => ['esr_layout_s_bare_payer', [
             'mode' => 'S',
             'recipientName' => 'Robert Schneider AG',
@@ -197,7 +197,6 @@ final class EsrLayoutTest extends TestCase
         PDFHelper::addQrCodeEsr($pdf, ...$arguments);
 
         $this->assertGolden($fixture.'.txt', $pdf->traceAsText());
-        $this->assertGolden($fixture.'_html.txt', $pdf->htmlBlocksAsText());
     }
 
     /**
@@ -238,7 +237,6 @@ final class EsrLayoutTest extends TestCase
         );
 
         $this->assertSame($positional->traceAsText(), $dto->traceAsText());
-        $this->assertSame($positional->htmlBlocksAsText(), $dto->htmlBlocksAsText());
     }
 
     private function assertGolden(string $filename, string $actual): void

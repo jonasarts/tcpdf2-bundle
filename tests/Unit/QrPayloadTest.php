@@ -15,7 +15,7 @@ namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrBill;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrHtmlBlocks;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrInfoBlocks;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrParty;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
@@ -177,13 +177,13 @@ class QrPayloadTest extends TestCase
     }
 
     /**
-     * Security regression: dynamic values printed into an HTML cell must be escaped so
-     * master data cannot inject markup into the rendered document.
+     * The printed blocks carry master data verbatim.
      *
-     * Asserted on the rendered block rather than on the escaping helper, so the guarantee
-     * is checked where it actually has to hold.
+     * They used to be composed as HTML, which made escaping a security requirement. They
+     * are now drawn as text, so there is no markup to inject into - and equally no
+     * escaping that could leak entities like "&amp;" into a printed address.
      */
-    public function testPrintedBlocksEscapeMasterData(): void
+    public function testPrintedBlocksCarryMasterDataVerbatim(): void
     {
         $bill = EsrBill::create(
             EsrMode::MODE_K,
@@ -196,15 +196,18 @@ class QrPayloadTest extends TestCase
             'Subject <img>',
         );
 
-        foreach ([EsrHtmlBlocks::receipt($bill), EsrHtmlBlocks::payment($bill)] as $html) {
-            $this->assertStringContainsString('&lt;b&gt;A&amp;B&quot;&#039;&lt;/b&gt;', $html);
-            $this->assertStringContainsString('&lt;i&gt;Street&lt;/i&gt;', $html);
-            $this->assertStringContainsString('Payer &lt;script&gt;', $html);
-            $this->assertStringNotContainsString('<script>', $html);
-            $this->assertStringNotContainsString('<b>', $html);
-        }
+        foreach ([EsrInfoBlocks::receipt($bill), EsrInfoBlocks::payment($bill)] as $blocks) {
+            $lines = array_merge(...array_map(static fn ($block) => $block->lines, $blocks));
 
-        $this->assertStringContainsString('Subject &lt;img&gt;', EsrHtmlBlocks::payment($bill));
+            $this->assertContains('<b>A&B"\'</b>', $lines);
+            $this->assertContains('<i>Street</i>', $lines);
+            $this->assertContains('Payer <script>', $lines);
+
+            foreach ($lines as $line) {
+                $this->assertStringNotContainsString('&amp;', $line);
+                $this->assertStringNotContainsString('&lt;', $line);
+            }
+        }
     }
 
     /**

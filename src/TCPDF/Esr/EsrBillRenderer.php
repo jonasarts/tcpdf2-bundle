@@ -20,7 +20,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
  *
  * This is the rendering core. Everything it needs has already been decided by the time it
  * is called: the values are normalised ({@see EsrBill}), the payload is built
- * ({@see QrPayload}), the printed blocks are composed ({@see EsrHtmlBlocks}) and the asset
+ * ({@see QrPayload}), the information blocks are assembled ({@see EsrInfoBlocks}) and the asset
  * paths are resolved. What is left here is placement, which is why the class reads as a
  * sequence of coordinates.
  *
@@ -35,13 +35,6 @@ abstract class EsrBillRenderer
      */
     public static function render(TCPDF $pdf, EsrBill $bill, string $scissorsAsset, string $crossAsset): void
     {
-        // No setHtmlVSpace() here on purpose. The legacy engine needed
-        //   ['h1' => [['h' => 0.5, 'n' => 1], []], 'p' => [['h' => 0, 'n' => 0], ...]]
-        // to squeeze the block into the 56 mm available in the receipt. tc-lib-pdf reads those
-        // numbers differently: applying them *adds* about 6 mm and the block then collides with
-        // the amount row below it. Its own defaults render the same content at 50 mm, which
-        // restores the gap the legacy output had.
-
         self::drawSeparators($pdf, $scissorsAsset);
         self::drawReceipt($pdf, $bill);
         self::drawPaymentPart($pdf, $bill, $crossAsset);
@@ -65,8 +58,6 @@ abstract class EsrBillRenderer
      */
     private static function drawReceipt(TCPDF $pdf, EsrBill $bill): void
     {
-        $html = EsrHtmlBlocks::receipt($bill);
-
         $x = EsrLayout::OUTER_BORDER;
         $y = EsrLayout::TOP;
 
@@ -78,12 +69,18 @@ abstract class EsrBillRenderer
 
         // - Angaben
         $y += EsrLayout::TITLE_HEIGHT;
-        $pdf->addHTMLCell($html, $x, $y, EsrLayout::RECEIPT_CONTENT_WIDTH, EsrLayout::RECEIPT_INFO_HEIGHT);
+        $blockHeight = self::drawInfoBlocks(
+            $pdf,
+            EsrInfoBlocks::receipt($bill),
+            $x,
+            $y,
+            EsrLayout::RECEIPT_CONTENT_WIDTH,
+            EsrLayout::FONT_SIZE_RECEIPT_HEADING,
+            EsrLayout::FONT_SIZE_RECEIPT,
+        );
 
-        // no payer -> fill-in box, placed below the block just drawn
+        // no payer -> fill-in box, placed below the blocks just drawn
         if (!$bill->sender->hasName()) {
-            $blockHeight = $pdf->measureHtmlHeight($html, EsrLayout::RECEIPT_CONTENT_WIDTH);
-
             $pdf->drawCornerRect($x - 2, $y + $blockHeight, EsrLayout::RECEIPT_PAYER_BOX_WIDTH, EsrLayout::RECEIPT_PAYER_BOX_HEIGHT);
         }
 
@@ -93,10 +90,10 @@ abstract class EsrBillRenderer
         $pdf->drawText('Währung', $x, $y, EsrLayout::RECEIPT_CONTENT_WIDTH, EsrLayout::LABEL_HEIGHT);
         $pdf->drawText('Betrag', EsrLayout::RECEIPT_AMOUNT_X, $y, EsrLayout::RECEIPT_CONTENT_WIDTH, EsrLayout::LABEL_HEIGHT);
         $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_RECEIPT);
-        $pdf->drawText('CHF', $x, $y + EsrLayout::ROW_HEIGHT, EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText('CHF', $x, $y + self::headingAdvance(EsrLayout::FONT_SIZE_RECEIPT), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
 
         if ($bill->hasAmount()) {
-            $pdf->drawText($bill->amountPrinted, EsrLayout::RECEIPT_AMOUNT_X, $y + EsrLayout::ROW_HEIGHT, EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+            $pdf->drawText($bill->amountPrinted, EsrLayout::RECEIPT_AMOUNT_X, $y + self::headingAdvance(EsrLayout::FONT_SIZE_RECEIPT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
 
             return;
         }
@@ -114,8 +111,6 @@ abstract class EsrBillRenderer
      */
     private static function drawPaymentPart(TCPDF $pdf, EsrBill $bill, string $crossAsset): void
     {
-        $html = EsrHtmlBlocks::payment($bill);
-
         $x = EsrLayout::RECEIPT_WIDTH + EsrLayout::MARGIN;
         $y = EsrLayout::TOP;
 
@@ -138,24 +133,152 @@ abstract class EsrBillRenderer
         $pdf->setFont('helvetica', 'B', EsrLayout::FONT_SIZE_PAYMENT_LABEL);
         $pdf->drawText('Währung       Betrag', $x, $y, EsrLayout::QR_SIZE + EsrLayout::MARGIN, EsrLayout::LABEL_HEIGHT);
         $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_PAYMENT);
-        $pdf->drawText('CHF', $x, $y + EsrLayout::ROW_HEIGHT, EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText('CHF', $x, $y + self::headingAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
 
         if ($bill->hasAmount()) {
-            $pdf->drawText($bill->amountPrinted, $x + EsrLayout::MARGIN + 11, $y + EsrLayout::ROW_HEIGHT, EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+            $pdf->drawText($bill->amountPrinted, $x + EsrLayout::MARGIN + 11, $y + self::headingAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
         } else {
             $pdf->drawCornerRect($x + EsrLayout::QR_SIZE + EsrLayout::MARGIN - EsrLayout::PAYMENT_AMOUNT_BOX_WIDTH, $y + 4, EsrLayout::PAYMENT_AMOUNT_BOX_WIDTH, EsrLayout::PAYMENT_AMOUNT_BOX_HEIGHT);
         }
 
         // - Angaben - the information column starts back at the top of the part
         $y = EsrLayout::TOP + EsrLayout::MARGIN;
-        $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_PAYMENT);
-        $pdf->addHTMLCell($html, EsrLayout::PAYMENT_INFO_X, $y, EsrLayout::PAYMENT_INFO_WIDTH, EsrLayout::PAYMENT_INFO_HEIGHT);
+        $blockHeight = self::drawInfoBlocks(
+            $pdf,
+            EsrInfoBlocks::payment($bill),
+            EsrLayout::PAYMENT_INFO_X,
+            $y,
+            EsrLayout::PAYMENT_INFO_WIDTH,
+            EsrLayout::FONT_SIZE_PAYMENT_HEADING,
+            EsrLayout::FONT_SIZE_PAYMENT,
+        );
 
-        // no payer -> fill-in box, placed below the block just drawn
+        // no payer -> fill-in box, placed below the blocks just drawn
         if (!$bill->sender->hasName()) {
-            $blockHeight = $pdf->measureHtmlHeight($html, EsrLayout::PAYMENT_INFO_WIDTH);
-
             $pdf->drawCornerRect(EsrLayout::PAYMENT_INFO_X, $y + $blockHeight, EsrLayout::PAYMENT_PAYER_BOX_WIDTH, EsrLayout::PAYMENT_PAYER_BOX_HEIGHT);
         }
+    }
+
+    /**
+     * Place the information blocks line by line and report the height they consumed.
+     *
+     * Drawn rather than handed to the HTML renderer: that is what allows the heading to be
+     * bold, as chapter 3.4 requires, and the advances to be exactly what the Style Guide's
+     * reference layout uses. Lines too wide for the column are broken here, so the height
+     * accounts for them.
+     *
+     * @param list<EsrInfoBlock> $blocks
+     */
+    private static function drawInfoBlocks(
+        TCPDF $pdf,
+        array $blocks,
+        float $x,
+        float $top,
+        float $width,
+        float $headingSize,
+        float $valueSize,
+    ): float {
+        $y = $top;
+
+        foreach ($blocks as $index => $block) {
+            if ($index > 0) {
+                $y += EsrLayout::BLOCK_GAP_RATIO * $valueSize * EsrLayout::PT_TO_MM;
+            }
+
+            $pdf->setFont('helvetica', 'B', $headingSize);
+            foreach (self::wrap($pdf, $block->heading, $width) as $line) {
+                $pdf->drawText($line, $x, $y, $width, EsrLayout::LABEL_HEIGHT);
+                $y += self::headingAdvance($valueSize);
+            }
+
+            $pdf->setFont('helvetica', '', $valueSize);
+            foreach ($block->lines as $text) {
+                foreach (self::wrap($pdf, $text, $width) as $line) {
+                    $pdf->drawText($line, $x, $y, $width, EsrLayout::LABEL_HEIGHT);
+                    $y += EsrLayout::LINE_ADVANCE_RATIO * $valueSize * EsrLayout::PT_TO_MM;
+                }
+            }
+        }
+
+        return $y - $top;
+    }
+
+    /**
+     * Step from a heading or label line to the value below it.
+     */
+    private static function headingAdvance(float $valueSize): float
+    {
+        return EsrLayout::HEADING_ADVANCE_RATIO * $valueSize * EsrLayout::PT_TO_MM;
+    }
+
+    /**
+     * Break a line to the column width, in the currently selected font.
+     *
+     * Words first; a single word wider than the column is split at the character level so
+     * nothing spills into the neighbouring column.
+     *
+     * @return list<string>
+     */
+    private static function wrap(TCPDF $pdf, string $text, float $width): array
+    {
+        if ('' === $text || $pdf->measureTextWidth($text) <= $width) {
+            return [$text];
+        }
+
+        $lines = [];
+        $current = '';
+
+        foreach (explode(' ', $text) as $word) {
+            $candidate = '' === $current ? $word : $current.' '.$word;
+
+            if ($pdf->measureTextWidth($candidate) <= $width) {
+                $current = $candidate;
+
+                continue;
+            }
+
+            if ('' !== $current) {
+                $lines[] = $current;
+                $current = '';
+            }
+
+            $chunks = self::splitWord($pdf, $word, $width);
+            $current = array_pop($chunks) ?? '';
+            $lines = [...$lines, ...$chunks];
+        }
+
+        if ('' !== $current) {
+            $lines[] = $current;
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function splitWord(TCPDF $pdf, string $word, float $width): array
+    {
+        if ($pdf->measureTextWidth($word) <= $width) {
+            return [$word];
+        }
+
+        $chunks = [];
+        $current = '';
+
+        foreach (mb_str_split($word) as $char) {
+            if ('' !== $current && $pdf->measureTextWidth($current.$char) > $width) {
+                $chunks[] = $current;
+                $current = '';
+            }
+
+            $current .= $char;
+        }
+
+        if ('' !== $current) {
+            $chunks[] = $current;
+        }
+
+        return $chunks;
     }
 }

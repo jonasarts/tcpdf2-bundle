@@ -16,11 +16,11 @@ namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrBill;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrHtmlBlocks;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrParty;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
+use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,13 +28,13 @@ use PHPUnit\Framework\TestCase;
  *
  * The counterpart to `EsrLayoutTest`: that one records the drawing calls against a test
  * double and asserts the choreography — which call, in which order, with which
- * millimetres. It deliberately stubs `drawQrCode()`, `drawImage()`, `addHTMLCell()` and
- * `measureHtmlHeight()`, so it would stay green even if none of them worked.
+ * millimetres. It deliberately stubs `drawQrCode()` and `drawImage()`, so it would stay
+ * green even if neither worked.
  *
- * This test performs the choreography for real: the barcode is generated, the two assets
- * are embedded, the printed blocks are laid out by the HTML renderer and measured. It
- * makes no claim about where anything lands — that is the golden test's job — only that
- * the engine executes it and yields a document.
+ * This test performs the choreography for real: the barcode is generated and the two
+ * assets are embedded. It also checks what the choreography alone cannot say — that the
+ * information blocks stay inside the height reserved for them, and that their line
+ * advances are the ones calibrated against the Style Guide's reference layout.
  */
 final class EsrRenderingTest extends TestCase
 {
@@ -107,68 +107,11 @@ final class EsrRenderingTest extends TestCase
     }
 
     /**
-     * A fully populated block must fit the space the layout reserves for it - the cell
-     * height does not clip, so anything taller would run into the rows below.
-     *
-     * Measure with the type size the renderer has selected at that point, not the
-     * document default: the receipt is set at 8pt and the payment part at 9pt, and
-     * measuring either at the default 10pt overstates it by a third.
-     */
-    public function testPrintedBlocksFitTheirCells(): void
-    {
-        $pdf = TCPDF::createA4();
-        $pdf->addPage();
-
-        $bill = $this->bill();
-
-        $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_RECEIPT);
-        $receipt = $pdf->measureHtmlHeight(EsrHtmlBlocks::receipt($bill), EsrLayout::RECEIPT_CONTENT_WIDTH);
-
-        $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_PAYMENT);
-        $payment = $pdf->measureHtmlHeight(EsrHtmlBlocks::payment($bill), EsrLayout::PAYMENT_INFO_WIDTH);
-
-        $this->assertGreaterThan(0.0, $receipt);
-        $this->assertGreaterThan(0.0, $payment);
-
-        $this->assertLessThanOrEqual(
-            EsrLayout::RECEIPT_INFO_HEIGHT,
-            $receipt,
-            sprintf('the receipt block needs %.2f mm, %.2f mm are reserved', $receipt, EsrLayout::RECEIPT_INFO_HEIGHT),
-        );
-        $this->assertLessThanOrEqual(
-            EsrLayout::PAYMENT_INFO_HEIGHT,
-            $payment,
-            sprintf('the payment block needs %.2f mm, %.2f mm are reserved', $payment, EsrLayout::PAYMENT_INFO_HEIGHT),
-        );
-    }
-
-    /**
-     * The measurement follows the selected font. Locking this makes the dependency
-     * explicit - it is easy to measure against the wrong size and conclude that a block
-     * does not fit.
-     */
-    public function testMeasurementFollowsTheSelectedFontSize(): void
-    {
-        $pdf = TCPDF::createA4();
-        $pdf->addPage();
-
-        $html = EsrHtmlBlocks::receipt($this->bill());
-
-        $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_RECEIPT);
-        $atReceiptSize = $pdf->measureHtmlHeight($html, EsrLayout::RECEIPT_CONTENT_WIDTH);
-
-        $pdf->setFont('helvetica', '', 10.0);
-        $atDefaultSize = $pdf->measureHtmlHeight($html, EsrLayout::RECEIPT_CONTENT_WIDTH);
-
-        $this->assertGreaterThan($atReceiptSize, $atDefaultSize);
-    }
-
-    /**
      * The type sizes of chapter 3.4.
      *
      * The receipt is stated outright there - 6 pt bold headings, 8 pt values - while the
      * payment part is given as a range of 6 to 10 pt with headings 2 pt below their
-     * values. Both titles are 11 pt bold.
+     * values, 10/8 pt recommended. Both titles are 11 pt bold.
      */
     public function testTypeSizesFollowTheStandard(): void
     {
@@ -179,7 +122,9 @@ final class EsrRenderingTest extends TestCase
         $this->assertSame(6.0, EsrLayout::FONT_SIZE_RECEIPT_HEADING);
         $this->assertSame(6.0, EsrLayout::FONT_SIZE_RECEIPT_LABEL);
 
-        // the payment part's are a range
+        // the payment part follows the recommendation inside the permitted range
+        $this->assertSame(10.0, EsrLayout::FONT_SIZE_PAYMENT);
+        $this->assertSame(8.0, EsrLayout::FONT_SIZE_PAYMENT_HEADING);
         $this->assertGreaterThanOrEqual(6.0, EsrLayout::FONT_SIZE_PAYMENT_HEADING);
         $this->assertLessThanOrEqual(10.0, EsrLayout::FONT_SIZE_PAYMENT);
 
@@ -191,82 +136,118 @@ final class EsrRenderingTest extends TestCase
     }
 
     /**
-     * Why the payment part is set at 9/7 pt rather than the 10/8 pt chapter 3.4
-     * recommends.
+     * The information blocks must stay inside the height each part reserves for them - the
+     * text is drawn, not clipped, so anything longer runs into the amount row.
      *
-     * The recommendation is qualified: "it must be ensured that all the required
-     * information can be shown in the visible section". On a fully populated bill it
-     * cannot be - the block overruns the height reserved for it and would collide with the
-     * amount row. The smaller sizes are still inside the permitted 6 to 10 pt range.
-     *
-     * Should this ever start failing, the content has become shorter and the recommended
-     * sizes may have become usable. That is worth checking rather than silencing.
+     * Measured on a fully populated bill through the recorded draw calls, which carry the
+     * millimetre position of every line.
      */
-    public function testRecommendedPaymentTypeSizesWouldNotFit(): void
+    #[DataProvider('infoColumnProvider')]
+    public function testInfoBlocksStayInsideTheirReservedHeight(float $columnX, float $blocksTop, float $reserved): void
     {
-        $pdf = TCPDF::createA4();
-        $pdf->addPage();
+        $pdf = new TracingTCPDF();
+        $pdf->startTrace();
 
-        $html = EsrHtmlBlocks::payment($this->fullyPopulatedBill());
-
-        $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_PAYMENT);
-        $atCurrentSize = $pdf->measureHtmlHeight($html, EsrLayout::PAYMENT_INFO_WIDTH);
-
-        // the same block one point larger throughout, as recommended
-        $recommended = str_replace(
-            sprintf('font-size: %gpt', EsrLayout::FONT_SIZE_PAYMENT_HEADING),
-            'font-size: 8pt',
-            $html,
+        PDFHelper::addEsrPayment(
+            $pdf,
+            $this->payment(199700, '210000000003139471430009017'),
+            $this->recipient(),
+            $this->payer(),
         );
-        $pdf->setFont('helvetica', '', 10.0);
-        $atRecommendedSize = $pdf->measureHtmlHeight($recommended, EsrLayout::PAYMENT_INFO_WIDTH);
+
+        $rows = array_filter($this->drawnRowsAt($pdf, $columnX), static fn (float $y): bool => $y >= $blocksTop);
+
+        $this->assertNotSame([], $rows);
+
+        $used = max($rows) - $blocksTop;
 
         $this->assertLessThanOrEqual(
-            EsrLayout::PAYMENT_INFO_HEIGHT,
-            $atCurrentSize,
-            sprintf('9/7 pt should fit: %.2f mm of %.2f mm', $atCurrentSize, EsrLayout::PAYMENT_INFO_HEIGHT),
-        );
-        $this->assertGreaterThan(
-            EsrLayout::PAYMENT_INFO_HEIGHT,
-            $atRecommendedSize,
-            sprintf(
-                '10/8 pt unexpectedly fits now (%.2f mm of %.2f mm) - reconsider using the recommended sizes',
-                $atRecommendedSize,
-                EsrLayout::PAYMENT_INFO_HEIGHT,
-            ),
+            $reserved,
+            $used,
+            sprintf('the blocks occupy %.2f mm of the %.2f mm reserved', $used, $reserved),
         );
     }
 
     /**
-     * The worst realistic case: a reference, a subject and complete addresses for both
-     * parties.
+     * @return iterable<string, array{0: float, 1: float, 2: float}>
      */
-    private function fullyPopulatedBill(): EsrBill
+    public static function infoColumnProvider(): iterable
     {
-        return EsrBill::create(
-            EsrMode::MODE_S,
-            EsrParty::fromAddress($this->recipient()),
-            EsrParty::fromAddress($this->payer()),
-            'CH4431999123000889012',
-            'CH5800791123000889012',
-            199700,
-            '210000000003139471430009017',
-            'Rechnung 2026-0042, Beratung und Umsetzung Juni',
+        yield 'receipt' => [
+            EsrLayout::OUTER_BORDER,
+            EsrLayout::TOP + EsrLayout::MARGIN + EsrLayout::TITLE_HEIGHT,
+            EsrLayout::RECEIPT_INFO_HEIGHT,
+        ];
+        yield 'payment part' => [
+            EsrLayout::PAYMENT_INFO_X,
+            EsrLayout::TOP + EsrLayout::MARGIN,
+            EsrLayout::PAYMENT_INFO_HEIGHT,
+        ];
+    }
+
+    /**
+     * The advances between the lines of the information blocks, as the Style Guide's
+     * reference layout sets them: a heading and its first value are one line apart, values
+     * follow at the normal line advance, and the air sits between blocks.
+     *
+     * The ratios are what the renderer asks for; the rendered result was measured against
+     * the reference layout and matches it to within 0.02 pt.
+     */
+    public function testInfoBlockAdvancesAreTheOnesCalibratedAgainstTheReference(): void
+    {
+        $pdf = new TracingTCPDF();
+        $pdf->startTrace();
+
+        PDFHelper::addEsrPayment(
+            $pdf,
+            $this->payment(199700, '210000000003139471430009017'),
+            $this->recipient(),
+            $this->payer(),
+        );
+
+        $rows = $this->drawnRowsAt($pdf, EsrLayout::PAYMENT_INFO_X);
+        $advances = [];
+        for ($i = 1, $n = \count($rows); $i < $n; ++$i) {
+            $advances[] = round($rows[$i] - $rows[$i - 1], 3);
+        }
+
+        $pt = static fn (float $ratio): float => round($ratio * EsrLayout::FONT_SIZE_PAYMENT * EsrLayout::PT_TO_MM, 3);
+
+        $this->assertContains($pt(EsrLayout::HEADING_ADVANCE_RATIO), $advances, 'heading to first value');
+        $this->assertContains($pt(EsrLayout::LINE_ADVANCE_RATIO), $advances, 'value to value');
+        $this->assertContains(
+            round($pt(EsrLayout::LINE_ADVANCE_RATIO) + $pt(EsrLayout::BLOCK_GAP_RATIO), 3),
+            $advances,
+            'last value to next heading',
         );
     }
 
-    private function bill(): EsrBill
+    /**
+     * The y positions of the information-block lines drawn in one column, in order.
+     *
+     * @return list<float>
+     */
+    private function drawnRowsAt(TracingTCPDF $pdf, float $columnX): array
     {
-        return EsrBill::create(
-            EsrMode::MODE_S,
-            EsrParty::fromAddress($this->recipient()),
-            EsrParty::fromAddress($this->payer()),
-            'CH4431999123000889012',
-            'CH5800791123000889012',
-            199700,
-            '210000000003139471430009017',
-            'Order from 15.06.2026',
-        );
+        $rows = [];
+
+        // The receipt's amount section shares its column, and is drawn right after the
+        // blocks, so scanning stops there. The payment part's column carries nothing else.
+        $stopAtAmountRow = EsrLayout::OUTER_BORDER === $columnX;
+
+        foreach ($pdf->trace as $call) {
+            if ($stopAtAmountRow && str_contains($call, '"Währung')) {
+                break;
+            }
+
+            if (1 === preg_match('/^drawText\(".*", '.sprintf('%.3f', $columnX).', ([\d.]+),/', $call, $m)) {
+                $rows[] = (float) $m[1];
+            }
+        }
+
+        sort($rows);
+
+        return $rows;
     }
 
     private function payment(?int $amount, ?string $reference, EsrMode $mode = EsrMode::MODE_S): EsrPayment

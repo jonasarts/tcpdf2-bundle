@@ -164,9 +164,10 @@ bill once: which account is used (QR-IBAN when a reference is present, plain IBA
 otherwise), the IBAN in groups of four, the reference in groups of five, the amount and
 the subject. `QrPayload` turns the two into the 34-line SPC payload.
 
-`EsrHtmlBlocks::receipt()` / `payment()` turn a bill into the printed information blocks.
-All dynamic values are HTML-escaped there; the QR payload, by contrast, is plain text and
-is deliberately never escaped.
+`EsrInfoBlocks::receipt()` / `payment()` turn a bill into the labelled blocks of the
+information section. `EsrBillRenderer` places them line by line, breaking anything too
+wide for its column — that is what allows bold headings and the exact line advances the
+Style Guide prescribes, neither of which the HTML renderer could produce.
 
 You do not need any of them to render a bill — `addQrCodeEsr()` and the DTO API build them
 for you — but `QrPayload::build()` is useful to obtain the payload without drawing
@@ -179,12 +180,11 @@ the payment part as a range of 6 to 10 pt with headings 2 pt below their values,
 recommended. Both titles are 11 pt bold. The two parts are therefore deliberately set at
 different sizes.
 
-The payment part uses 9/7 pt, one point below the recommendation. The recommendation is
-qualified — "it must be ensured that all the required information can be shown in the
-visible section" — and a fully populated bill does not meet that at 10/8 pt: the
-information block measures 77.71 mm against the 76 mm reserved and would run into the
-amount row. At 9/7 pt it measures 69.94 mm. Do not raise these without re-measuring;
-`EsrRenderingTest` keeps both facts asserted.
+The payment part uses the recommended 10/8 pt. That was only reachable once the
+information blocks stopped being set as HTML: the extra space the HTML renderer put
+between a heading and its values pushed a fully populated bill to 77.71 mm against the
+76 mm reserved. `EsrRenderingTest` asserts that the blocks still fit and that their line
+advances are the calibrated ones.
 
 ### Geometry
 

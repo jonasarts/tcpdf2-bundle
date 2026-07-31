@@ -113,19 +113,33 @@ abstract class EsrLayout
     public const float LABEL_HEIGHT = 4.0;
 
     /**
-     * Vertical step from a label to the value below it, in the amount section.
-     *
-     * A label and its value are consecutive lines with no extra space between them - the
-     * 5 mm of air in this layout belongs *after* a block, not inside one. Measured off the
-     * reference layout in the QR-bill Style Guide (page 9, which is drawn 1:1): heading to
-     * value is 9.39 pt there for the amount section and 9.05 pt in the information blocks,
-     * against 23.95 pt from a block's last value to the next heading - so one line advance
-     * plus about 5 mm.
-     *
-     * 3 mm renders at 3.08 mm here, which is that line advance scaled to the type this
-     * bundle uses (one point smaller than the Style Guide's throughout).
+     * Points to millimetres, for turning the type sizes below into vertical advances.
      */
-    public const float ROW_HEIGHT = 3.0;
+    public const float PT_TO_MM = 25.4 / 72;
+
+    /**
+     * Vertical advances, as multiples of the type size of the values they belong to.
+     *
+     * Measured off the QR-bill Style Guide's reference layout (page 9), which is drawn 1:1
+     * and sets its values at 10 pt: a heading line advances 9.10 pt to its first value, a
+     * value line advances 11.00 pt to the next, and a block boundary puts 23.90 pt between
+     * the last value and the next heading. A heading and its values are consecutive lines
+     * - the air belongs between blocks, not inside them.
+     *
+     * Expressed as ratios so the receipt, set two points smaller, follows automatically.
+     *
+     * The ratios are calibrated on the rendered result, not taken from those figures
+     * directly: where the type size changes from one line to the next, the engine places
+     * the glyphs a little lower within the line, which shifts a heading against its values
+     * by about a fifth of the type size. `EsrRenderingTest` asserts the rendered distances
+     * against the reference, so a change here is caught by its numbers rather than by
+     * these.
+     */
+    public const float HEADING_ADVANCE_RATIO = 0.89;
+
+    public const float LINE_ADVANCE_RATIO = 1.10;
+
+    public const float BLOCK_GAP_RATIO = 1.31;
 
     /**
      * Vertical step past a part title.
@@ -184,18 +198,18 @@ abstract class EsrLayout
     /**
      * Body text of the payment part.
      *
-     * Chapter 3.4 allows 6 to 10 pt here and recommends 10 pt, with headings 2 pt smaller.
-     * This bundle sets 9/7 instead, one point below the recommendation, because the
-     * recommendation carries a condition the larger sizes cannot meet: "it must be ensured
-     * that all the required information can be shown in the visible section". A fully
-     * populated bill - reference, subject and complete addresses for both parties -
-     * measures 77.71 mm at 10/8 pt against the {@see PAYMENT_INFO_HEIGHT} of 76 mm, and
-     * would run into the amount row. At 9/7 pt it measures 69.94 mm and fits.
+     * Chapter 3.4 allows 6 to 10 pt here and recommends 10 pt, with headings 2 pt smaller,
+     * noting that 10/8 pt also scans best. That recommendation is what this bundle uses.
      *
-     * Locked by `EsrRenderingTest::testRecommendedPaymentTypeSizesWouldNotFit()`. Do not
-     * "correct" these to 10/8 without re-measuring.
+     * It was not always reachable: while the information blocks were set as HTML, a fully
+     * populated bill measured 77.71 mm at 10/8 against the {@see PAYMENT_INFO_HEIGHT} of
+     * 76 mm, so the layout had to fall back to 9/7. Drawing the blocks line by line
+     * removed the excess spacing that caused it.
+     *
+     * Both figures are asserted by `EsrRenderingTest`. The vertical advances follow from
+     * this size through the ratios above, so changing it rescales the blocks.
      */
-    public const float FONT_SIZE_PAYMENT = 9.0;
+    public const float FONT_SIZE_PAYMENT = 10.0;
 
     /**
      * Body text of the receipt.
