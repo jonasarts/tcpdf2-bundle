@@ -137,14 +137,16 @@ abstract class EsrBillRenderer
         // - Betrag
         $y += EsrLayout::QR_SIZE + EsrLayout::MARGIN;
         $pdf->setFont('helvetica', 'B', EsrLayout::FONT_SIZE_PAYMENT_LABEL);
-        $pdf->drawText('Währung       Betrag', $x, $y, EsrLayout::QR_SIZE + EsrLayout::MARGIN, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText('Währung', $x, $y, EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText('Betrag', EsrLayout::PAYMENT_AMOUNT_X, $y, EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
         $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_PAYMENT);
         $pdf->drawText('CHF', $x, $y + self::headingAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
 
         if ($bill->hasAmount()) {
-            $pdf->drawText($bill->amountPrinted, $x + EsrLayout::MARGIN + 11, $y + self::headingAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+            $pdf->drawText($bill->amountPrinted, EsrLayout::PAYMENT_AMOUNT_X, $y + self::headingAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
         } else {
-            $pdf->drawCornerRect($x + EsrLayout::QR_SIZE + EsrLayout::MARGIN - EsrLayout::PAYMENT_AMOUNT_BOX_WIDTH, $y + 4, EsrLayout::PAYMENT_AMOUNT_BOX_WIDTH, EsrLayout::PAYMENT_AMOUNT_BOX_HEIGHT);
+            // 40 x 15 mm, right-aligned on the QR column as the Style Guide shows it
+            $pdf->drawCornerRect(EsrLayout::PAYMENT_INFO_X - EsrLayout::PAYMENT_AMOUNT_BOX_WIDTH, $y + 4, EsrLayout::PAYMENT_AMOUNT_BOX_WIDTH, EsrLayout::PAYMENT_AMOUNT_BOX_HEIGHT);
         }
 
         // - Angaben - the information column starts back at the top of the part

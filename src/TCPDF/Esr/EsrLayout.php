@@ -191,9 +191,24 @@ abstract class EsrLayout
     public const float AMOUNT_COLUMN_WIDTH = 30.0;
 
     /**
-     * X of the amount column in the receipt.
+     * Distance from a part's left margin to its amount column.
+     *
+     * Measured off the Style Guide's full mock-up (page 12, drawn 1:1), where the "Betrag"
+     * label and the amount below it start at 27 mm in the receipt and 89 mm in the payment
+     * part - 22 mm past each part's 5 mm margin. Independent of the outer print border:
+     * the amount column is fixed relative to the part, not to the text.
      */
-    public const float RECEIPT_AMOUNT_X = self::RECEIPT_WIDTH - self::MARGIN - self::AMOUNT_COLUMN_WIDTH;
+    public const float AMOUNT_COLUMN_OFFSET = 22.0;
+
+    /**
+     * X of the amount column in the receipt: 27 mm.
+     */
+    public const float RECEIPT_AMOUNT_X = self::MARGIN + self::AMOUNT_COLUMN_OFFSET;
+
+    /**
+     * X of the amount column in the payment part: 89 mm.
+     */
+    public const float PAYMENT_AMOUNT_X = self::RECEIPT_WIDTH + self::MARGIN + self::AMOUNT_COLUMN_OFFSET;
 
     /**
      * Height of the right-aligned "Annahmestelle" row.
