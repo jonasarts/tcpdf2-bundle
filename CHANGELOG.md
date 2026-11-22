@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Test kernel uses a temporary project dir (no artifacts in the bundle root).
+
+### Fixed
+
+- CI: Rector 2.8's `DirnameDirConcatStringToDirectStringPathRector` is skipped; its
+  rewrite to `__DIR__.'/../…'` would put `..` into the asset paths, which the
+  engine's file sandbox rejects.
+
 ## [8.3.0] - 2026-07-31
 
 ### Added
