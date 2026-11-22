@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Rector\CodeQuality\Rector\Concat\DirnameDirConcatStringToDirectStringPathRector;
 use Rector\Config\RectorConfig;
 use Rector\Renaming\Rector\MethodCall\RenameMethodRector;
 
@@ -36,6 +37,11 @@ return RectorConfig::configure()
     // turn the 8.2 jobs red, which is how this rule first surfaced: it rewrites
     // expectExceptionMessage() to expectExceptionMessageIsOrContains(), added in
     // PHPUnit 12. The old name is deprecated in 13 but present in all three.
+    //
+    // Rector 2.8 rewrites `\dirname(__DIR__).'/x'` to `__DIR__.'/../x'`. The asset
+    // paths feed K_PATH_FONTS and the engine's local-file sandbox, which rejects any
+    // path containing `..` ("Invalid font ifile"), so they must stay normalized.
     ->withSkip([
         RenameMethodRector::class => [__DIR__ . '/tests'],
+        DirnameDirConcatStringToDirectStringPathRector::class,
     ]);
