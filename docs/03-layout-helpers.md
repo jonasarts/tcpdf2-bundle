@@ -185,12 +185,18 @@ lose the same millimetres:
 
 ```php
 $pdf = TCPDF::createA4();
-$pdf->setEsrOuterBorder(7.0);   // 5.0 to 15.0 mm, default 5.0
+$pdf->setEsrOuterBorder(7.0);   // 5.0 to 7.0 mm, default 5.0
 ```
 
 The prescribed fill-in fields — 52 × 20 and 30 × 10 mm on the receipt, 65 × 25 and
 40 × 15 mm on the payment part — keep their position and size regardless, since those are
 fixed by the standard.
+
+The border is capped at 7 mm. The standard prescribes 5 mm and does not allow a wider one,
+and the labels limit how far it can go: on a bill without an amount, the receipt's
+"Betrag" label stays where the Style Guide puts it, and from 8.13 mm "Währung" runs into
+it. 7 mm leaves a millimetre between them and still covers the common quarter-inch
+(6.35 mm) non-printable edge.
 
 ### Type sizes
 

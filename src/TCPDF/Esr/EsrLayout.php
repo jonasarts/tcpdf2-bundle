@@ -67,12 +67,19 @@ abstract class EsrLayout
 
     /**
      * Range accepted for the outer border. Below 5 mm the layout would undercut the
-     * margin the standard prescribes; far above it the columns become too narrow to hold
-     * an address.
+     * margin the standard prescribes.
      */
     public const OUTER_BORDER_MIN = 5.0;
 
-    public const OUTER_BORDER_MAX = 15.0;
+    /**
+     * Above 7 mm the receipt's texts collide.
+     *
+     * The border moves the receipt's text column, but the "Betrag" label of a bill without
+     * an amount stays where the Style Guide puts it, at {@see RECEIPT_EMPTY_AMOUNT_LABEL_X}.
+     * "Währung" (6 pt bold, 9.17 mm) runs into it from 8.13 mm; 7 mm keeps a millimetre
+     * between them, and still covers the common quarter-inch (6.35 mm) non-printable edge.
+     */
+    public const OUTER_BORDER_MAX = 7.0;
 
     // endregion
 

@@ -136,6 +136,60 @@ final class EsrFitTest extends TestCase
         }
     }
 
+    /**
+     * No two texts of the bill touch, at any accepted outer border, with or without amount
+     * and payer: texts sharing a line keep at least 1 mm between them.
+     *
+     * The border moves the receipt's text column, while the "Betrag" label of a bill without
+     * an amount stays where the Style Guide puts it (17.3 mm) - which is what bounds the
+     * border.
+     */
+    public function testNoTwoTextsOverlapAtAnyAcceptedBorder(): void
+    {
+        $borders = range(EsrLayout::OUTER_BORDER_MIN, EsrLayout::OUTER_BORDER_MAX, 0.25);
+
+        foreach ($borders as $border) {
+            foreach ([199700, null] as $amount) {
+                foreach ([true, false] as $withPayer) {
+                    $pdf = new MeasuringTCPDF();
+                    $pdf->setEsrOuterBorder($border);
+                    $pdf->addPage();
+
+                    PDFHelper::addEsrPayment(
+                        $pdf,
+                        new EsrPayment(mode: EsrMode::MODE_S, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012', amount: $amount, reference: '210000000003139471430009017', subject: 'Order from 15.06.2026'),
+                        Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH'),
+                        $withPayer ? Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH') : Address::structured('', null, null, null, null, 'CH'),
+                    );
+
+                    $case = sprintf('border %.2f mm, %s, %s payer', $border, null === $amount ? 'no amount' : 'amount', $withPayer ? 'with' : 'without');
+                    $this->assertNoTwoTextsTouch($pdf, $case);
+                }
+            }
+        }
+    }
+
+    private function assertNoTwoTextsTouch(MeasuringTCPDF $pdf, string $case): void
+    {
+        $extents = array_map(static function (array $line): array {
+            // right-aligned texts end at their box's right edge
+            $start = str_ends_with($line['text'], ' ') ? $line['x'] + $line['width'] - $line['measured'] : $line['x'];
+
+            return [$line['text'], $start, $start + $line['measured'], $line['y'], $line['y'] + $line['size'] * EsrLayout::PT_TO_MM];
+        }, $pdf->lines);
+
+        foreach ($extents as $i => [$text, $left, $right, $top, $bottom]) {
+            foreach (\array_slice($extents, $i + 1) as [$otherText, $otherLeft, $otherRight, $otherTop, $otherBottom]) {
+                $sameLine = $top < $otherBottom && $otherTop < $bottom;
+                $gap = max($otherLeft - $right, $left - $otherRight);
+
+                if ($sameLine) {
+                    $this->assertGreaterThanOrEqual(1.0, $gap, sprintf('%s: "%s" and "%s" are %.2f mm apart', $case, trim($text), trim($otherText), $gap));
+                }
+            }
+        }
+    }
+
     private function assertNoTextIsWiderThanItsBox(MeasuringTCPDF $pdf, string $case): void
     {
         foreach ($pdf->lines as $line) {

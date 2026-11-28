@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`TCPDF::setEsrOuterBorder()` accepts at most 7 mm instead of 15 mm** and throws the
+  existing `InvalidArgumentException` above that. From 8.13 mm the receipt's "Währung"
+  label ran into "Betrag" on a bill without an amount, whose position the Style Guide
+  fixes; 7 mm keeps a millimetre between them and still covers a quarter-inch (6.35 mm)
+  non-printable edge. The standard itself prescribes 5 mm, the default.
 - Test kernel uses a temporary project dir (no artifacts in the bundle root).
 - CI: the integration suite runs on PHP 8.2-8.5 instead of 8.4 only.
 
@@ -52,7 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them ("21  0000 0 000 03 …"); a Creditor Reference with a space after the "R" was
   even taken for a QR reference and paid to the QR-IBAN. Whitespace is now dropped
   before the type is detected.
-- `TCPDF::setEsrOuterBorder()` rejected values outside 5-15 mm, but let `NAN` through.
+- `TCPDF::setEsrOuterBorder()` let `NAN` through its range check.
 - CI: Rector 2.8's `DirnameDirConcatStringToDirectStringPathRector` is skipped; its
   rewrite to `__DIR__.'/../…'` would put `..` into the asset paths, which the
   engine's file sandbox rejects.

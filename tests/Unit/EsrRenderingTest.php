@@ -167,7 +167,7 @@ final class EsrRenderingTest extends TestCase
     public function testOuterBorderOutsideTheAcceptedRangeIsRejected(float $border): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('outer border must be between 5 and 15 mm');
+        $this->expectExceptionMessage('outer border must be between 5 and 7 mm');
 
         (new TracingTCPDF())->setEsrOuterBorder($border);
     }
@@ -178,7 +178,10 @@ final class EsrRenderingTest extends TestCase
     public static function rejectedBorderProvider(): iterable
     {
         yield 'below the prescribed margin' => [4.9];
-        yield 'wider than the column can take' => [15.1];
+        // from 8.13 mm the receipt's "Währung" runs into the "Betrag" label of a bill
+        // without an amount; 7 mm keeps a millimetre between them
+        yield 'just past the maximum' => [7.01];
+        yield 'the former maximum' => [15.0];
         // every comparison with NaN is false, so a range check written as "reject if
         // below or above" lets it through
         yield 'not a number' => [\NAN];
