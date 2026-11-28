@@ -56,8 +56,8 @@ fields are anchored to the 5 mm margin regardless of that setting.
 | Heading "Zahlbar durch" | 5 | follows the blocks | 52 | — | p18 | = |
 | Heading "Zahlbar durch (Name/Adresse)" (no payer) | 5 | follows the blocks | 52 | — | p23 | = |
 | **Payer field** (no payer) | 5 | follows the heading | **52** | **20** | p7 | = |
-| Label "Währung", 6 pt bold | 5 | 68 | 10 | — | Grid, p23 | = |
-| Value "CHF", 8 pt | 5 | 71.10 | 10 | — | p23 | = |
+| Label "Währung", 6 pt bold | 5 | 68 | 22 | — | Grid, p23 | = |
+| Value "CHF", 8 pt | 5 | 71.10 | 22 | — | p23 | = |
 | Label "Betrag", with amount | 27 | 68 | 30 | — | p18 | = |
 | Label "Betrag", without amount | 17.3 | 68 | 30 | — | p7, p23 | = |
 | Amount value, 8 pt | 27 | 71.10 | 30 | — | p18 | = |
@@ -72,12 +72,12 @@ Zahlteil (payment part)
 | Title "Zahlteil", 11 pt bold | 67 | 5 | 148 | — | Grid | = |
 | **QR code** | 67 | 17 | **46** | **46** | Grid | = |
 | Swiss cross, centred on the code | 86.5 | 36.5 | 7 | 7 | Grid | = |
-| Information column, 10 pt / 8 pt bold headings | 118 | 5 | 87 | ≤ 63 | Grid | = |
+| Information column, 10 pt / 8 pt bold headings (smaller for long values, see below) | 118 | 5 | 87 | ≤ 63 | Grid | = |
 | Heading "Zahlbar durch" | 118 | follows the blocks | 87 | — | p18 | = |
 | Heading "Zahlbar durch (Name/Adresse)" (no payer) | 118 | follows the blocks | 87 | — | p23 | = |
 | **Payer field** (no payer) | 118 | follows the heading | **65** | **25** | p7 | = |
-| Label "Währung", 8 pt bold | 67 | 68 | 10 | — | Grid, p23 | = |
-| Value "CHF", 10 pt | 67 | 71.88 | 10 | — | p23 | = |
+| Label "Währung", 8 pt bold | 67 | 68 | 22 | — | Grid, p23 | = |
+| Value "CHF", 10 pt | 67 | 71.88 | 22 | — | p23 | = |
 | Label "Betrag", with amount | 89 | 68 | 30 | — | p18 | = |
 | Label "Betrag", without amount | 81.7 | 68 | 30 | — | p7, p23 | = |
 | Amount value, 10 pt | 89 | 71.88 | 30 | — | p18 | = |
@@ -124,6 +124,32 @@ to it:
 
 Measured off page 23 between cap heights, and between the heading's cap height and the
 field's stroke. Both parts agree on the ratio, so it carries across the type sizes.
+
+The "Währung" label and the "CHF" value are drawn into the whole span up to the amount
+column (22 mm at the default border): the bold label is 12.23 mm wide at 8 pt, and a box
+narrower than its text makes the engine break the word.
+
+Long values
+-----------
+
+Lines wider than their column are broken between words, or inside a word wider than the
+column. When the broken blocks no longer fit the height reserved for them (56 mm in the
+receipt, 63 mm in the payment part), the renderer applies the measures the Implementation
+Guidelines allow, in this order:
+
+1. **Smaller type, payment part only.** Chapter 3.4 lets its headings and values range
+   from 6 to 10 pt, headings 2 pt below their values. The part steps down from 10/8 pt in
+   0.5 pt steps to 8/6 pt, and the "Währung" / "Betrag" labels and the amount follow, as
+   the "Amount" and "Details" headings must be the same size. The receipt is fixed at
+   8/6 pt and skips this step.
+2. **Shorter additional information.** "Zusätzliche Informationen" gives up lines from the
+   end and is marked with "..." (chapter 3.5.4).
+3. **Shorter names and address lines.** Names are held to two lines and every other value
+   to one, each marked with "..." where it is cut (chapters 3.5.4 and 3.6.2 allow
+   truncating the names).
+
+A bill that fits at the standard size is drawn exactly as before. Only the printed text is
+shortened - the Swiss QR Code always carries the complete values.
 
 Known residual
 --------------

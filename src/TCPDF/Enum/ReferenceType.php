@@ -36,11 +36,23 @@ enum ReferenceType: string
     case NON = 'NON';
 
     /**
+     * The reference as it is encoded: without any whitespace.
+     *
+     * Neither reference type allows whitespace (4.2.2, element `Ref`), but a reference is
+     * often copied from a printed bill, where it is grouped. Dropping it everywhere, not
+     * just at the ends, keeps such a copy from reaching the QR code or being mis-detected.
+     */
+    public static function normalize(?string $reference): string
+    {
+        return preg_replace('/\s+/u', '', $reference ?? '') ?? '';
+    }
+
+    /**
      * Determine the type of a reference as given.
      */
     public static function detect(?string $reference): self
     {
-        $reference = trim($reference ?? '');
+        $reference = self::normalize($reference);
 
         if ('' === $reference || '0' === $reference) {
             return self::NON;

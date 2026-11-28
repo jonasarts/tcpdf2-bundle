@@ -50,14 +50,14 @@ abstract class EsrInfoBlocks
             $bill->ibanFormatted,
             $bill->recipient->name,
             ...$bill->recipient->displayLines($bill->mode),
-        ])];
+        ], nameLine: 1)];
 
         if ($bill->hasReference()) {
             $blocks[] = new EsrInfoBlock('Referenz', [$bill->referenceFormatted]);
         }
 
         if ($includeSubject && $bill->hasSubject()) {
-            $blocks[] = new EsrInfoBlock('Zusätzliche Informationen', [$bill->subject]);
+            $blocks[] = new EsrInfoBlock('Zusätzliche Informationen', [$bill->subject], message: true);
         }
 
         // Style Guide, "Präzise Masse für Leerfelder": without a payer in the Swiss QR Code
@@ -67,7 +67,7 @@ abstract class EsrInfoBlocks
             ? new EsrInfoBlock('Zahlbar durch', [
                 $bill->sender->name,
                 ...$bill->sender->displayLines($bill->mode),
-            ])
+            ], nameLine: 0)
             : new EsrInfoBlock('Zahlbar durch (Name/Adresse)');
 
         return $blocks;

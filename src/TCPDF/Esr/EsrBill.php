@@ -63,7 +63,7 @@ final readonly class EsrBill
         ?string $reference,
         ?string $subject,
     ): self {
-        $reference = trim($reference ?? '');
+        $reference = ReferenceType::normalize($reference);
         $referenceType = ReferenceType::detect($reference);
 
         // only the QR reference is settled through the QR-IBAN

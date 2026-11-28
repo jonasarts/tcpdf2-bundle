@@ -23,12 +23,18 @@ namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
 final readonly class EsrInfoBlock
 {
     /**
-     * @param list<string> $lines may be empty: "Zahlbar durch" keeps its heading on a bill
-     *                            without a payer, and the area below it is filled in by hand
+     * @param list<string> $lines    may be empty: "Zahlbar durch" keeps its heading on a bill
+     *                               without a payer, and the area below it is filled in by hand
+     * @param int|null     $nameLine index of the party's name among $lines - the one line
+     *                               allowed two printed lines when the blocks must be shortened
+     * @param bool         $message  the "Zusätzliche Informationen" block, which gives up its
+     *                               lines first and is then marked with "..."
      */
     public function __construct(
         public string $heading,
         public array $lines = [],
+        public ?int $nameLine = null,
+        public bool $message = false,
     ) {
     }
 }

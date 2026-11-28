@@ -67,12 +67,19 @@ abstract class EsrLayout
 
     /**
      * Range accepted for the outer border. Below 5 mm the layout would undercut the
-     * margin the standard prescribes; far above it the columns become too narrow to hold
-     * an address.
+     * margin the standard prescribes.
      */
     public const OUTER_BORDER_MIN = 5.0;
 
-    public const OUTER_BORDER_MAX = 15.0;
+    /**
+     * Above 7 mm the receipt's texts collide.
+     *
+     * The border moves the receipt's text column, but the "Betrag" label of a bill without
+     * an amount stays where the Style Guide puts it, at {@see RECEIPT_EMPTY_AMOUNT_LABEL_X}.
+     * "Währung" (6 pt bold, 9.17 mm) runs into it from 8.13 mm; 7 mm keeps a millimetre
+     * between them, and still covers the common quarter-inch (6.35 mm) non-printable edge.
+     */
+    public const OUTER_BORDER_MAX = 7.0;
 
     // endregion
 
@@ -219,6 +226,10 @@ abstract class EsrLayout
 
     /**
      * Width of the "CHF" currency column.
+     *
+     * Not the width the currency texts are drawn into: the bold "Währung" label is wider
+     * than this from 7 pt up, so the renderer gives both texts the whole span up to the
+     * amount column.
      */
     public const CURRENCY_COLUMN_WIDTH = 10.0;
 
@@ -322,8 +333,25 @@ abstract class EsrLayout
      *
      * Both figures are asserted by `EsrRenderingTest`. The vertical advances follow from
      * this size through the ratios above, so changing it rescales the blocks.
+     *
+     * It is the size the payment part starts at: values too long for it make the renderer
+     * step down to {@see FONT_SIZE_PAYMENT_MIN}, see {@see paymentFontSizes()}.
      */
     public const FONT_SIZE_PAYMENT = 10.0;
+
+    /**
+     * The smallest value size of the payment part.
+     *
+     * Chapter 3.4 sets the floor at 6 pt for headings and values alike, and wants headings
+     * 2 pt below their values - so the values cannot go below 8 pt without their headings
+     * going below 6.
+     */
+    public const FONT_SIZE_PAYMENT_MIN = 8.0;
+
+    /**
+     * How finely the payment part steps down from {@see FONT_SIZE_PAYMENT}.
+     */
+    public const FONT_SIZE_PAYMENT_STEP = 0.5;
 
     /**
      * Body text of the receipt.
@@ -343,13 +371,30 @@ abstract class EsrLayout
     /**
      * Headings inside the printed information blocks, likewise 2 pt below their values.
      *
-     * Stated separately from the label sizes above: they happen to match today, but they
-     * are set in HTML rather than selected on the document, and nothing ties the two
-     * together.
+     * Chapter 3.4 requires the "Amount" and "Details" headings to be the same size, so
+     * these always equal the label sizes above - including when the payment part is set
+     * smaller than {@see FONT_SIZE_PAYMENT}.
      */
     public const FONT_SIZE_PAYMENT_HEADING = self::FONT_SIZE_PAYMENT - 2;
 
     public const FONT_SIZE_RECEIPT_HEADING = self::FONT_SIZE_RECEIPT - 2;
+
+    /**
+     * The value sizes the payment part may be set in, largest first: from
+     * {@see FONT_SIZE_PAYMENT} down to {@see FONT_SIZE_PAYMENT_MIN}.
+     *
+     * @return non-empty-list<float>
+     */
+    public static function paymentFontSizes(): array
+    {
+        $sizes = [];
+
+        for ($size = self::FONT_SIZE_PAYMENT; $size >= self::FONT_SIZE_PAYMENT_MIN; $size -= self::FONT_SIZE_PAYMENT_STEP) {
+            $sizes[] = $size;
+        }
+
+        return $sizes;
+    }
 
     // endregion
 }

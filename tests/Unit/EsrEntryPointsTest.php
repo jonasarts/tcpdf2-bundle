@@ -14,6 +14,9 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
 use InvalidArgumentException;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -77,6 +80,67 @@ final class EsrEntryPointsTest extends TestCase
         $this->assertSame(2, $pdf->getNumPages());
     }
 
+    /**
+     * The typed entry points take the same decisions as the positional ones: for every
+     * paper size and orientation, with and without the optional break, they start the same
+     * pages and draw the same bill.
+     */
+    public function testTypedEntryPointsBehaveLikeThePositionalOnes(): void
+    {
+        $payment = new EsrPayment(
+            mode: EsrMode::MODE_S,
+            qrIban: 'CH4431999123000889012',
+            iban: 'CH5800791123000889012',
+            amount: 199700,
+            reference: '210000000003139471430009017',
+            subject: 'Order from 15.06.2026',
+        );
+        $recipient = Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
+        $sender = Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH');
+
+        foreach (['A3', 'A4', 'A5', 'A6'] as $format) {
+            foreach (['P', 'L'] as $orientation) {
+                $case = $format.' '.$orientation;
+
+                foreach ([true, false] as $break) {
+                    $positional = $this->startedDocument($format, $orientation);
+                    $positional->addQrCodeEsrFooter(...[...$this->arguments(), 'use_optional_page_break' => $break]);
+
+                    $typed = $this->startedDocument($format, $orientation);
+                    $typed->addEsrPaymentFooter($payment, $recipient, $sender, $break);
+
+                    $this->assertSame($positional->getNumPages(), $typed->getNumPages(), $case.' footer, break '.var_export($break, true));
+                    $this->assertSame($positional->trace, $typed->trace, $case.' footer, break '.var_export($break, true));
+                }
+
+                $positional = $this->startedDocument($format, $orientation);
+                $positional->addQrCodeEsrPage(...$this->arguments());
+
+                $typed = $this->startedDocument($format, $orientation);
+                $typed->addEsrPaymentPage($payment, $recipient, $sender);
+
+                $this->assertSame($positional->getNumPages(), $typed->getNumPages(), $case.' page');
+                $this->assertSame($positional->trace, $typed->trace, $case.' page');
+            }
+        }
+    }
+
+    /**
+     * The mode may be given as the enum as well as its letter.
+     */
+    public function testModeMayBeGivenAsTheEnum(): void
+    {
+        foreach (EsrMode::cases() as $mode) {
+            $byLetter = $this->startedDocument('A4', 'P');
+            PDFHelper::addQrCodeEsr($byLetter, ...[...$this->arguments(), 'mode' => $mode->value]);
+
+            $byEnum = $this->startedDocument('A4', 'P');
+            PDFHelper::addQrCodeEsr($byEnum, ...[...$this->arguments(), 'mode' => $mode]);
+
+            $this->assertSame($byLetter->trace, $byEnum->trace, $mode->name);
+        }
+    }
+
     public function testInvalidModeIsRejected(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -129,6 +193,15 @@ final class EsrEntryPointsTest extends TestCase
         $this->expectExceptionMessage('TCPDF asset not found: "/nowhere/schere.png"');
 
         PDFHelper::addQrCodeEsr(new TracingTCPDF(), ...[...$this->arguments(), 'asset_schere' => '/nowhere/schere.png']);
+    }
+
+    private function startedDocument(string $format, string $orientation): TracingTCPDF
+    {
+        $pdf = new TracingTCPDF($orientation, 'mm', $format);
+        $pdf->addPage();
+        $pdf->startTrace();
+
+        return $pdf;
     }
 
     /**

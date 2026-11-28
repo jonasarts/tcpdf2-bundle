@@ -69,7 +69,7 @@ abstract class QrPayload
             $referenceType->value,
             // "The element must not be filled in for the reference type NON"
             // (Implementation Guidelines 2.3, 4.2.2, element Ref)
-            $referenceType->hasReference() ? trim((string) $reference) : '',
+            $referenceType->hasReference() ? ReferenceType::normalize($reference) : '',
             $subject ?? '',
             'EPD',                                                  // End payment data
             ...array_fill(0, self::TRAILING_LINES, ''),

@@ -57,9 +57,50 @@ accurate, it is the only migration path there is.
   is the root `CHANGELOG.md` (Keep a Changelog + SemVer); top section is
   `Unreleased` until tagged.
 - New dev/test/doc artifacts must be added to `.gitattributes` as `export-ignore`.
+- **PHP floor: 8.2** — a deliberate deviation from the template's 8.3. tc-lib-pdf
+  itself supports 8.2, and this bundle keeps it until decided otherwise. Do not
+  raise it. Consequences: PHPUnit stays at `^11.0 || ^12.0 || ^13.0` (11 is the
+  newest on 8.2; drift-lint carries the documented exception), Rector targets
+  `php82` and PHPStan checks `phpVersion` 80200-80500 — no typed class constants
+  (8.3) and no `new Foo()->bar()` without parentheses (8.4), in `src/`, `tests/`
+  or the tool configs.
 - A test kernel must override `getProjectDir()` (plus `getCacheDir()` /
   `getLogDir()`) to a `sys_get_temp_dir()` path, so nothing (e.g. FrameworkBundle's
-  debug dump `config/reference.php`) is written into the bundle root.
+  debug dump `config/reference.php`) is written into the bundle root. The path is
+  unique per checkout, PHP version and dependency set
+  (`sys_get_temp_dir().'/tcpdf2-bundle/'.hash('xxh128', root|PHP_VERSION|mtime(installed.json))`),
+  so no checkout loads a container compiled by another.
+- CI: GitHub Actions are pinned to commit SHAs (`uses: owner/action@<sha> # vX.Y.Z`),
+  CI tools to exact versions; Renovate keeps them current with a 3-day
+  `minimumReleaseAge` before auto-merge. Never switch back to floating tags.
+- `phpunit.dist.xml` fails on warnings, deprecations and risky tests. Never relax
+  that (e.g. `ignoreIndirectDeprecations` also hides deprecations of the bundle's
+  own API); instead exclude a lowest-deps job only where the old dependencies are
+  shown to raise deprecations inside `vendor/` only. The CI matrix states each
+  exclusion and why.
+- Class finality: new classes are `final` unless built for extension (abstract
+  bases, documented extension points). DTOs / value objects are `final readonly`.
+  An existing non-final public class is never made `final` in a minor: mark it
+  `@final since X.Y.0; extending this class is deprecated, it will be final in
+  9.0.` plus what to use instead (Symfony's DebugClassLoader reports extensions as
+  deprecations), and make it `final` in the next major. Give a service an
+  interface (and a service alias) before it becomes final, so users can still mock
+  it. Never enable Rector's `FinalizeClassesWithoutChildrenRector`: it finalizes
+  public API without a deprecation period. Exempt: the bundle class and
+  `TCPDF\TCPDF`, a **documented extension point** (docs/02-basic-usage.md,
+  "Extending the service"; `ExtensionPointTest` runs the documented subclass) - it
+  must never become final or `@final`, and its public/protected API is SemVer.
+  The sweep in `tests/Unit/FinalityConventionTest.php` fails on any other concrete
+  class that is neither final nor `@final`, and on an exception that is.
+- Public services (the `TCPDF` service) are tested against the real container
+  (`self::$kernel->getContainer()`), not `self::getContainer()`, which also
+  exposes private services.
+- Local workflow: Composer scripts `fix` (Rector, then PHP-CS-Fixer), `check`
+  (all local gates, report only) and `hooks` (`git config core.hooksPath
+  .githooks`), plus the versioned, executable `.githooks/pre-commit` (POSIX sh)
+  that runs cs-check, rector-check and phpstan for staged PHP / composer.json /
+  phpstan.dist.neon changes, never modifies files, and aborts with
+  "composer fix → git diff → commit again". `.githooks` is export-ignored.
 
 ## Releasing
 

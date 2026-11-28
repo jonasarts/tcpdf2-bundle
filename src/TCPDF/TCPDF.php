@@ -30,6 +30,11 @@ use ReflectionFunction;
  * Built on {@see BaseTcpdf} (`tecnickcom/tc-lib-pdf`), the modern successor
  * of the legacy `tecnickcom/tcpdf` engine.
  *
+ * A documented extension point: applications extend it for document types of their own
+ * (docs/02-basic-usage.md, "Extending the service"), so it stays non-final. Its public
+ * and protected API follows SemVer. The QR-bill and address-box renderers draw through
+ * the public primitives, so an override of one of them applies to those as well.
+ *
  * Two things the upstream engine does not do for us are handled here:
  *
  * - **Fonts.** tc-lib-pdf ships no font definitions; they are normally generated into
@@ -244,6 +249,7 @@ class TCPDF extends BaseTcpdf
     {
         $this->currentFont = ['family' => $family, 'style' => $style, 'size' => $size];
 
+        [$family, $style] = $this->engineFont($family, $style);
         $this->font->insert($this->pon, $family, $style, $size, null, null, $this->resolveFontFile($family, $style));
 
         // Selecting a font only updates the font stack. The engine writes the `Tf` operator
@@ -265,6 +271,24 @@ class TCPDF extends BaseTcpdf
     }
 
     /**
+     * The family/style pair as the engine has to see it.
+     *
+     * 'helveticaB' ({@see PDFHelper::FONT_BOLD}) is the TCPDF 6 name of the bold face. The
+     * engine takes a family name literally and would reference a font called "helveticab",
+     * which is not one of the standard 14 - so it is handed over as Helvetica in bold.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function engineFont(string $family, string $style): array
+    {
+        if ('helveticab' !== strtolower($family)) {
+            return [$family, $style];
+        }
+
+        return ['helvetica', str_contains(strtoupper($style), 'B') ? $style : 'B'.$style];
+    }
+
+    /**
      * Map a family/style pair onto a bundled definition file.
      *
      * Returns an empty string for families this bundle does not carry, which makes the engine
@@ -272,14 +296,7 @@ class TCPDF extends BaseTcpdf
      */
     private function resolveFontFile(string $family, string $style): string
     {
-        // 'helveticaB' is accepted for backwards compatibility with PDFHelper::FONT_BOLD
-        $normalized = strtolower($family);
-        if (str_ends_with($normalized, 'b') && 'helvetica' !== $normalized) {
-            $normalized = substr($normalized, 0, -1);
-            $style .= 'B';
-        }
-
-        if ('helvetica' !== $normalized) {
+        if ('helvetica' !== strtolower($family)) {
             return '';
         }
 
@@ -500,7 +517,8 @@ class TCPDF extends BaseTcpdf
      */
     public function setEsrOuterBorder(float $millimetres): void
     {
-        if ($millimetres < EsrLayout::OUTER_BORDER_MIN || $millimetres > EsrLayout::OUTER_BORDER_MAX) {
+        // written as "accept if inside" so NaN, for which every comparison is false, fails too
+        if (!($millimetres >= EsrLayout::OUTER_BORDER_MIN) || !($millimetres <= EsrLayout::OUTER_BORDER_MAX)) {
             throw new InvalidArgumentException(sprintf('The QR-bill outer border must be between %g and %g mm, got %g.', EsrLayout::OUTER_BORDER_MIN, EsrLayout::OUTER_BORDER_MAX, $millimetres));
         }
 

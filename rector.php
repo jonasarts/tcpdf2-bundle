@@ -35,8 +35,9 @@ return RectorConfig::configure()
     // every line the package accepts - 11 through 13, because 11 is the newest that
     // still runs on PHP 8.2. Renaming a call to an API the floor does not have would
     // turn the 8.2 jobs red, which is how this rule first surfaced: it rewrites
-    // expectExceptionMessage() to expectExceptionMessageIsOrContains(), added in
-    // PHPUnit 12. The old name is deprecated in 13 but present in all three.
+    // expectExceptionMessage() to expectExceptionMessageIsOrContains(), which
+    // PHPUnit 13 added (11.5 and 12.5 lack it). The old name is deprecated in 13 but
+    // present in all three.
     //
     // Rector 2.8 rewrites `\dirname(__DIR__).'/x'` to `__DIR__.'/../x'`. The asset
     // paths feed K_PATH_FONTS and the engine's local-file sandbox, which rejects any

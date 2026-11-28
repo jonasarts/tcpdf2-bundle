@@ -33,16 +33,30 @@ This pulls in PHPUnit, PHPStan, Rector and PHP-CS-Fixer (see `require-dev`).
 | `composer cs` | PHP-CS-Fixer – apply fixes |
 | `composer rector-check` | Rector dry-run (report only) |
 | `composer rector` | Rector – apply changes |
+| `composer fix` | Rector, then PHP-CS-Fixer – apply all cleanups |
+| `composer check` | All local gates, report only (validate, normalize, cs, rector, phpstan, both suites, audit) |
+| `composer hooks` | Activate the repository's git hooks (`.githooks/`) |
 
-A full local check before tagging:
+CI only *reports* (dry-runs); it never pushes fixes back. Cleanups are applied
+and reviewed locally:
 
 ```bash
-composer cs-check
-composer rector-check
-composer phpstan
-composer test
-composer test-integration
+composer fix      # Rector + PHP-CS-Fixer
+git diff          # review the cleanups
+composer check    # full local check before committing / tagging
 ```
+
+`composer-require-checker check` and `composer-unused` are global tools and are
+run separately (CI runs them too).
+
+### Pre-commit hook
+
+`.githooks/pre-commit` runs `cs-check`, `rector-check` and `phpstan` when a
+commit touches PHP files, `composer.json` or `phpstan.dist.neon`, and aborts the
+commit if anything needs cleaning. It never changes files itself: run
+`composer fix`, review with `git diff`, stage and commit again. Activate it once
+per clone with `composer hooks` (`git config core.hooksPath .githooks`). The
+checks run against the working tree, not only the staged content.
 
 ## Test suites
 
@@ -74,6 +88,19 @@ Swiss QR-bill logic:
   and the document-level address-box wrappers.
 - `DtoTest` / `EnumTest` / `RectTest` / `PaperFormatTest` — the typed DTO API,
   enums, geometry and paper-format value objects.
+- `EsrLineBreakTest` / `EsrFitTest` — sweeps over every field length up to its maximum:
+  lines are broken to their column without losing text, long values are set smaller and
+  then shortened with "..." instead of running out of the information section, the type
+  sizes stay within chapter 3.4, and no text is wider than its box or touches another,
+  at every accepted outer border.
+- `FontResolutionTest` — which standard Helvetica face each family/style pair selects
+  in the PDF, including the legacy `helveticaB`.
+- `FinalityConventionTest` — sweeps `src/`: every concrete class is final, marked
+  `@final`, or a listed exception (and every listed exception still exists and is
+  neither final nor `@final`).
+- `ExtensionPointTest` — `TCPDF` is a documented extension point; the example subclass
+  from [Using the bundle](02-basic-usage.md#extending-the-service)
+  (`tests/Support/InvoicePdf.php`) renders its own content and the bundle's QR-bill.
 
 Run only the unit suite:
 
@@ -111,7 +138,9 @@ documents. Both are needed; neither replaces the other.
 
 `TCPDFBundleTest` boots a minimal `tests/TestKernel.php` (FrameworkBundle + this
 bundle) and asserts that the bundle registers and that the `TCPDF` service is
-wired and injectable.
+wired and injectable. The service is promised public, so that is checked against
+the real container (`self::$kernel->getContainer()`): `self::getContainer()` is
+the test container, which also exposes private services.
 
 Run only the integration suite:
 
@@ -121,8 +150,20 @@ composer test-integration
 vendor/bin/phpunit --testsuite integration
 ```
 
-The `TestKernel` writes its cache/logs to the system temp directory, so no
-project-level `var/` is required.
+The `TestKernel` writes its project, cache and log dirs below
+`sys_get_temp_dir()/tcpdf2-bundle/<key>`, where `<key>` hashes the checkout path,
+`PHP_VERSION` and the mtime of `vendor/composer/installed.json`. Nothing lands in
+the bundle root, and no checkout, PHP version or dependency set loads a container
+compiled by another (the compiled container is not invalidated when `vendor/`
+changes).
+
+## Strictness
+
+`phpunit.dist.xml` sets `failOnWarning`, `failOnDeprecation` and `failOnRisky`:
+a warning, a deprecation or a risky test fails the run. There is deliberately no
+`ignoreIndirectDeprecations` - it would also hide deprecations of the bundle's
+own API. Where old dependencies raise deprecations inside `vendor/`, the CI
+matrix leaves that combination out instead (see below).
 
 ## Running a single test
 
@@ -135,16 +176,37 @@ vendor/bin/phpunit --testsuite unit --filter testGeneratesEsrReference
 Coverage needs Xdebug or PCOV. With one of them enabled:
 
 ```bash
-XDEBUG_MODE=coverage vendor/bin/phpunit --testsuite unit --coverage-text
+rm -rf "$(php -r 'echo sys_get_temp_dir();')/tcpdf2-bundle"
+XDEBUG_MODE=coverage vendor/bin/phpunit --testsuite unit,integration --coverage-text
 ```
+
+Name both suites: `phpunit.dist.xml` defaults to `unit` alone, and the bundle
+class is only exercised by the integration suite. Clear the kernel cache first -
+a container compiled by an earlier run is reused, so the bundle's wiring code
+does not run again and reads as uncovered.
 
 The covered sources are restricted to `src/` (see the `<source>` block in
 `phpunit.dist.xml`).
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the whole chain on a PHP 8.2-8.5 matrix:
-`composer test`, `composer test-integration`, PHPStan, `composer rector-check`
-and `composer cs-check`. A green pipeline is the release gate.
+`.github/workflows/ci.yml` runs:
+
+| Job | PHP | Dependencies |
+|-----|-----|--------------|
+| Quality gates: validate, normalize, PHPStan, `rector-check`, `cs-check`, `composer-require-checker`, `composer-unused`, `composer audit` | 8.4 | highest |
+| `composer test` (unit) | 8.2, 8.3, 8.4, 8.5 | highest and lowest |
+| `composer test-integration` | 8.2, 8.3, 8.4, 8.5 | highest; lowest on 8.2 and 8.3 |
+
+The integration suite boots Symfony, and the lowest versions (Symfony 7.0 and
+its contracts) predate PHP 8.4: there they raise deprecations inside `vendor/` -
+implicitly nullable parameters - which the strict configuration rightly fails
+on. Measured locally, all of them come from `vendor/symfony/*`, none from `src/`
+or `tests/`. The unit suite loads no Symfony code and runs lowest everywhere.
+
+GitHub Actions are pinned to commit SHAs (the version in a trailing comment) and
+the CI tools to exact versions; Renovate (`helpers:pinGitHubActionDigests`) keeps
+the pins current and waits 3 days (`minimumReleaseAge`) before it auto-merges an
+update. A green pipeline is the release gate.
 
 [Return to the index.](index.md)

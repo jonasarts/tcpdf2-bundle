@@ -13,14 +13,14 @@ jobs:
     name: "Quality gates (PHP 8.4)"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
           extensions: ctype, mbstring, gd
-          tools: composer:v2, composer-require-checker, composer-unused
+          tools: composer:v2, composer-require-checker:4.24.0, composer-unused:0.9.6
           coverage: none
 
       - name: Validate composer.json
@@ -58,11 +58,13 @@ jobs:
       matrix:
         php: [ '8.2', '8.3', '8.4', '8.5' ]
         deps: [ 'highest', 'lowest' ]
+        # The unit suite loads no Symfony code, so lowest deps run on every PHP
+        # version (verified free of deprecations on 8.3-8.5).
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           extensions: ctype, mbstring, gd
@@ -90,21 +92,37 @@ jobs:
         run: composer test
 
   integration:
-    name: "Integration tests (PHP 8.4)"
+    name: "Integration tests (PHP ${{ matrix.php }}, ${{ matrix.deps }} deps)"
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: [ '8.2', '8.3', '8.4', '8.5' ]
+        deps: [ 'highest', 'lowest' ]
+        # Lowest deps (Symfony 7.0 and old contracts) predate PHP 8.4 and raise
+        # deprecations inside vendor/, which phpunit.dist.xml (rightly) fails on.
+        # PHP 8.2/8.3 + lowest still proves the bundle boots with ^7.0.
+        exclude:
+          - { php: '8.4', deps: 'lowest' }
+          - { php: '8.5', deps: 'lowest' }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           extensions: ctype, mbstring, gd
           tools: composer:v2
           coverage: none
 
-      - name: Install dependencies
-        run: composer update --prefer-dist --no-progress
+      - name: Install dependencies (${{ matrix.deps }})
+        run: |
+          if [ "${{ matrix.deps }}" = "lowest" ]; then
+            composer update --prefer-lowest --prefer-dist --no-progress
+          else
+            composer update --prefer-dist --no-progress
+          fi
 
       - name: Ensure QR-bill assets exist
         run: |

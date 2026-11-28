@@ -7,12 +7,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `EsrLayout::FONT_SIZE_PAYMENT_MIN`, `FONT_SIZE_PAYMENT_STEP` and
+  `paymentFontSizes()`: the sizes the payment part may be set in. `EsrInfoBlock` takes
+  the optional `nameLine` and `message` arguments that tell the renderer what it may
+  shorten.
+- `ReferenceType::normalize()`: a payment reference with all whitespace removed, the
+  form in which it is encoded.
+- Local cleanup workflow: `composer fix` (Rector, then PHP-CS-Fixer),
+  `composer check` (all gates, report only), and a versioned pre-commit hook
+  (`.githooks/pre-commit`: cs-check, rector-check, phpstan; activate with
+  `composer hooks`).
+
 ### Changed
 
-- Test kernel uses a temporary project dir (no artifacts in the bundle root).
+- `TCPDF\TCPDF` is a documented extension point: extend it for document types of your
+  own (docs/02-basic-usage.md, "Extending the service"). It stays non-final; its public
+  and protected API follows SemVer.
+- **`TCPDF::setEsrOuterBorder()` accepts at most 7 mm instead of 15 mm** and throws the
+  existing `InvalidArgumentException` above that. From 8.13 mm the receipt's "Währung"
+  label ran into "Betrag" on a bill without an amount, whose position the Style Guide
+  fixes; 7 mm keeps a millimetre between them and still covers a quarter-inch (6.35 mm)
+  non-printable edge. The standard itself prescribes 5 mm, the default.
+- Development tooling (not part of the dist):
+  - Test kernel uses a temporary project dir (no artifacts in the bundle root),
+    unique per checkout, PHP version and installed dependency set, so no checkout
+    loads a container compiled by another.
+  - `phpunit.dist.xml` fails on warnings, deprecations and risky tests.
+  - CI: GitHub Actions pinned to commit SHAs, `composer-require-checker` 4.24.0 and
+    `composer-unused` 0.9.6 pinned; Renovate pins action digests and waits 3 days
+    before auto-merging. The integration suite runs on PHP 8.2-8.5 (was 8.4 only)
+    with highest and, on 8.2/8.3, lowest dependencies; on 8.4/8.5 Symfony 7.0
+    raises deprecations inside `vendor/` only.
+  - The public `TCPDF` service is tested against the real container, and a test
+    sweeps `src/` for the class finality convention.
+
+### Deprecated
+
+- Extending `TCPDF\Types\Rect` is deprecated (`@final since 8.4.0`); it will be
+  `final` in 9.0. Hold a `Rect` in your own type instead. Symfony's DebugClassLoader
+  reports such subclasses.
 
 ### Fixed
 
+- QR-bill: the payment part printed its "Währung" label broken in two ("Währu" / "ng",
+  the second half over "CHF"). The bold label is 12.23 mm wide at 8 pt but was drawn into
+  a 10 mm box, and the engine breaks a word that overflows its box. The currency texts
+  now span up to the amount column in both parts; positions are unchanged.
+- QR-bill: long values no longer run out of the information section. The blocks were
+  broken to their column but never checked against the height reserved for them, so a
+  bill with a long creditor name and message overflowed the payment part's 63 mm, and
+  values at their permitted maximum ran off the page. The renderer now applies the
+  measures of the Implementation Guidelines in order: the payment part is set smaller,
+  in 0.5 pt steps down to 8/6 pt (chapter 3.4; the amount section follows, as the
+  "Amount" and "Details" headings must match); then the additional information is
+  shortened and marked "..." (3.5.4); then names are held to two lines and other values
+  to one, likewise marked. The receipt keeps its fixed 8/6 pt and is only shortened. A
+  bill that fits at 10/8 pt is drawn exactly as before, and the QR code always carries
+  the complete values. See "Long values" in docs/04-qr-bill-geometry.md.
+- `PDFHelper::FONT_BOLD` (`'helveticaB'`) now selects Helvetica Bold. The family name
+  went to the engine as given, so the PDF referenced a font named `helveticab` - not one
+  of the standard 14, which leaves the face to the viewer's substitution. This affected
+  the bold line of the address boxes as well. `getFont()` still reports the family as
+  passed.
+- A payment reference containing whitespace - typically one copied from a printed bill,
+  in groups - was encoded into the QR code with the spaces and printed regrouped around
+  them ("21  0000 0 000 03 …"); a Creditor Reference with a space after the "R" was
+  even taken for a QR reference and paid to the QR-IBAN. Whitespace is now dropped
+  before the type is detected.
+- `TCPDF::setEsrOuterBorder()` let `NAN` through its range check.
 - CI: Rector 2.8's `DirnameDirConcatStringToDirectStringPathRector` is skipped; its
   rewrite to `__DIR__.'/../…'` would put `..` into the asset paths, which the
   engine's file sandbox rejects.
