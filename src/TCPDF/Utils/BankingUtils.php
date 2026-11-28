@@ -15,9 +15,15 @@ abstract class BankingUtils
      * Creates Modulo10 recursive check digit.
      *
      * as found on http://www.developers-guide.net/forums/5431,modulo10-rekursiv
+     *
+     * @throws InvalidArgumentException if $number contains anything but the digits 0-9
      */
     public static function modulo10(string $number): int
     {
+        if (!self::isDigits($number)) {
+            throw new InvalidArgumentException('The modulo 10 check digit is only defined for digits');
+        }
+
         $table = [0, 9, 4, 6, 8, 2, 7, 1, 3, 5];
         $next = 0;
 
@@ -61,10 +67,20 @@ abstract class BankingUtils
      * @param string|null $bankingCustomerIdentification 6 digits (exact)
      * @param string      $referenceNumber               20 digits (max))
      *
-     * @throws InvalidArgumentException
+     * @throws InvalidArgumentException if an input contains anything but the digits 0-9,
+     *                                  or has the wrong length
      */
     public static function generateESRReferenceNumber(?string $bankingCustomerIdentification, string $referenceNumber): string
     {
+        // a QR reference is digits only (Implementation Guidelines 2.3, 4.2.2, element Ref)
+        if (null !== $bankingCustomerIdentification && !self::isDigits($bankingCustomerIdentification)) {
+            throw new InvalidArgumentException('banking customer identification must contain digits only');
+        }
+
+        if (!self::isDigits($referenceNumber)) {
+            throw new InvalidArgumentException('reference number must contain digits only');
+        }
+
         if (null !== $bankingCustomerIdentification) {
             if (strlen($bankingCustomerIdentification) > 6) {
                 throw new InvalidArgumentException('banking customer identification has wrong size; > 6');
@@ -97,5 +113,16 @@ abstract class BankingUtils
 
         //     27
         return $completeReferenceNumber;
+    }
+
+    /**
+     * Whether the string consists of ASCII digits only; the empty string does.
+     *
+     * Not ctype_digit() (false for ''), and the "D" modifier, because "$" alone also matches
+     * before a trailing newline.
+     */
+    private static function isDigits(string $value): bool
+    {
+        return 1 === preg_match('/^[0-9]*$/D', $value);
     }
 }

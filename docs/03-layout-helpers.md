@@ -244,3 +244,8 @@ in that directory. Override per call with the `$asset_schere` / `$asset_kreuz` p
 `TCPDF\Utils\BankingUtils` provides `modulo10()`, `breakStringIntoBlocks()` and
 `generateESRReferenceNumber()` for ESR reference handling. Test vectors are in
 `tests/Unit/BankingUtilsTest.php`.
+
+`modulo10()` and `generateESRReferenceNumber()` take digits only (0-9), as a QR
+reference consists of nothing else; any other character - a letter, a space, a dash,
+a trailing newline - throws an `InvalidArgumentException`. The empty reference number
+is still accepted and padded with zeros.

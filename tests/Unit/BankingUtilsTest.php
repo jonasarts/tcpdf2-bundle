@@ -115,4 +115,57 @@ class BankingUtilsTest extends TestCase
         // 21 digits > (26 - 6)
         BankingUtils::generateESRReferenceNumber('123456', '123456789012345678901');
     }
+
+    /**
+     * A QR reference consists of digits only (Implementation Guidelines 2.3, 4.2.2,
+     * element Ref), and the modulo 10 check digit is only defined for digits. A non-digit
+     * used to be read as 0 - '12a4' got a check digit, and generateESRReferenceNumber(null,
+     * 'ABC') returned "00000000000000000000000ABC0".
+     *
+     * Swept: every non-digit below, at every position of a valid input, for each of the
+     * three inputs. The trailing newline matters - "$" in a regular expression also
+     * matches before one.
+     */
+    public function testNonDigitsAreRejectedAtEveryPosition(): void
+    {
+        $inputs = [
+            'reference number' => [static fn (string $value): string => BankingUtils::generateESRReferenceNumber(null, $value), '3139471430009017', 'reference number must contain digits only'],
+            'customer identification' => [static fn (string $value): string => BankingUtils::generateESRReferenceNumber($value, '12345'), '12345', 'banking customer identification must contain digits only'],
+            'modulo 10 input' => [BankingUtils::modulo10(...), '3139471430009017', 'modulo 10 check digit is only defined for digits'],
+        ];
+
+        foreach ($inputs as $name => [$call, $valid, $message]) {
+            foreach (['a', 'Z', ' ', '-', '.', '/', '+', "\n", "\t", 'é', "\u{0663}", "\0"] as $char) {
+                // the customer identification has to stay six characters long, or the length
+                // check would answer first
+                $positions = 'customer identification' === $name ? range(0, 5) : range(0, \strlen($valid));
+
+                foreach ($positions as $i) {
+                    $value = 'customer identification' === $name
+                        ? substr($valid.'0', 0, $i).$char.substr($valid.'0', $i + 1)
+                        : substr($valid, 0, $i).$char.substr($valid, $i);
+
+                    try {
+                        $call($value);
+                        $this->fail(sprintf('%s %s was accepted', $name, json_encode($value)));
+                    } catch (InvalidArgumentException $e) {
+                        $this->assertStringContainsString($message, $e->getMessage(), $name.' '.json_encode($value));
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Digits stay accepted, the empty reference number included (it is padded with zeros).
+     */
+    public function testDigitsAreAccepted(): void
+    {
+        $this->assertSame('000000000000000000000000000', BankingUtils::generateESRReferenceNumber(null, ''));
+        $this->assertSame(0, BankingUtils::modulo10(''));
+
+        $reference = BankingUtils::generateESRReferenceNumber('123456', '0123456789');
+        $this->assertSame(27, \strlen($reference));
+        $this->assertSame((string) BankingUtils::modulo10(substr($reference, 0, 26)), $reference[26]);
+    }
 }

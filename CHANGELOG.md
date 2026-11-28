@@ -22,6 +22,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to be encoded into the QR code as "-1.00" while the payment part showed an empty
   amount field (`EsrPayment` already rejected it); a too large one was encoded and
   printed as it was. `null` and `0` still mean "no amount".
+- **`BankingUtils::generateESRReferenceNumber()` and `modulo10()` accept digits only**
+  and throw an `InvalidArgumentException` for any other character, in either the
+  reference number or the banking customer identification. A QR reference is digits
+  only (Implementation Guidelines 2.3, 4.2.2, `Ref`); a non-digit used to be read as 0,
+  so `generateESRReferenceNumber(null, 'ABC')` returned the invalid reference
+  `00000000000000000000000ABC0` and `modulo10('12a4')` a check digit. The empty
+  reference number is still padded with zeros.
 
 ## [8.4.0] - 2026-11-29
 
