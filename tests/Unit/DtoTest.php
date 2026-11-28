@@ -79,6 +79,7 @@ class DtoTest extends TestCase
     public function testEsrPaymentRejectsNegativeAmount(): void
     {
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The QR-bill amount must not be negative, got -1 centimes.');
 
         new EsrPayment(EsrMode::MODE_K, 'CH44', 'CH58', -1);
     }
@@ -90,7 +91,7 @@ class DtoTest extends TestCase
     public function testEsrPaymentRejectsAmountAboveTheMaximum(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('EsrPayment amount must not exceed 999999999.99');
+        $this->expectExceptionMessage('The QR-bill amount must not exceed 999999999.99, got 100000000000 centimes.');
 
         new EsrPayment(EsrMode::MODE_K, 'CH44', 'CH58', 99_999_999_999 + 1);
     }

@@ -110,7 +110,7 @@ abstract class QrPayload
         }
 
         if (null !== $amount && $amount > self::MAX_AMOUNT) {
-            throw new InvalidArgumentException(sprintf('The QR-bill amount must not exceed 999999999.99, got %d centimes.', $amount));
+            throw new InvalidArgumentException(sprintf('The QR-bill amount must not exceed %s, got %d centimes.', self::amount(self::MAX_AMOUNT), $amount));
         }
     }
 

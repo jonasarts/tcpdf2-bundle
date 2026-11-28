@@ -211,21 +211,26 @@ final class EsrEntryPointsTest extends TestCase
     #[DataProvider('rejectedAmountProvider')]
     public function testEveryEntryPointRejectsAnAmountOutsideTheRange(array $amounts, string $message): void
     {
-        foreach ($this->amountEntryPoints() as $name => $call) {
-            foreach ($amounts as $amount) {
-                $pdf = new TracingTCPDF();
-                $pdf->addPage();
-                $pdf->startTrace();
+        // on A6 landscape the bill does not fit, so the footer's optional page break would
+        // fire - the amount has to be checked before it
+        foreach ([['P', 'A4'], ['L', 'A6']] as [$orientation, $format]) {
+            foreach ($this->amountEntryPoints() as $name => $call) {
+                foreach ($amounts as $amount) {
+                    $case = sprintf('%s on %s %s', $name, $format, $orientation);
+                    $pdf = new TracingTCPDF($orientation, 'mm', $format);
+                    $pdf->addPage();
+                    $pdf->startTrace();
 
-                try {
-                    $call($pdf, $amount);
-                    $this->fail(sprintf('%s accepted the amount %d', $name, $amount));
-                } catch (InvalidArgumentException $e) {
-                    $this->assertStringContainsString($message, $e->getMessage(), $name);
+                    try {
+                        $call($pdf, $amount);
+                        $this->fail(sprintf('%s accepted the amount %d', $case, $amount));
+                    } catch (InvalidArgumentException $e) {
+                        $this->assertSame(sprintf($message, $amount), $e->getMessage(), $case);
+                    }
+
+                    $this->assertSame([], $pdf->trace, $case.': drew before rejecting');
+                    $this->assertSame(1, $pdf->getNumPages(), $case.': started a page before rejecting');
                 }
-
-                $this->assertSame([], $pdf->trace, $name.': drew before rejecting');
-                $this->assertSame(1, $pdf->getNumPages(), $name.': started a page before rejecting');
             }
         }
     }
@@ -235,8 +240,8 @@ final class EsrEntryPointsTest extends TestCase
      */
     public static function rejectedAmountProvider(): iterable
     {
-        yield 'negative' => [[-1, -199700, \PHP_INT_MIN], 'must not be negative'];
-        yield 'above 999 999 999.99' => [[99_999_999_999 + 1, 100_000_000_000_00, \PHP_INT_MAX], 'must not exceed 999999999.99'];
+        yield 'negative' => [[-1, -199700, \PHP_INT_MIN], 'The QR-bill amount must not be negative, got %d centimes.'];
+        yield 'above 999 999 999.99' => [[99_999_999_999 + 1, 100_000_000_000_00, \PHP_INT_MAX], 'The QR-bill amount must not exceed 999999999.99, got %d centimes.'];
     }
 
     /**
@@ -293,7 +298,9 @@ final class EsrEntryPointsTest extends TestCase
             'PDFHelper::addQrCodeEsr()' => fn (TracingTCPDF $pdf, ?int $amount) => PDFHelper::addQrCodeEsr($pdf, ...[...$this->arguments(), 'amount' => $amount]),
             'TCPDF::addQrCodeEsrFooter()' => fn (TracingTCPDF $pdf, ?int $amount) => $pdf->addQrCodeEsrFooter(...[...$this->arguments(), 'amount' => $amount]),
             'TCPDF::addQrCodeEsrPage()' => fn (TracingTCPDF $pdf, ?int $amount) => $pdf->addQrCodeEsrPage(...[...$this->arguments(), 'amount' => $amount]),
-            'TCPDF::addEsrPaymentFooter()' => static fn (TracingTCPDF $pdf, ?int $amount) => $pdf->addEsrPaymentFooter(new EsrPayment(EsrMode::MODE_S, 'CH4431999123000889012', 'CH5800791123000889012', $amount, '210000000003139471430009017'), $recipient, $payer),
+            // the typed entry points take an EsrPayment, which checks the amount when it is
+            // built - before addEsrPaymentFooter() / addEsrPaymentPage() ever run
+            'EsrPayment::__construct()' => static fn (TracingTCPDF $pdf, ?int $amount) => $pdf->addEsrPaymentFooter(new EsrPayment(EsrMode::MODE_S, 'CH4431999123000889012', 'CH5800791123000889012', $amount, '210000000003139471430009017'), $recipient, $payer),
             'PDFHelper::getQrDataS()' => static fn (TracingTCPDF $pdf, ?int $amount) => PDFHelper::getQrDataS('CH4431999123000889012', 'R', 'S', '1', '2501', 'Biel', 'CH', $amount, 'P', 'S', '2', '9400', 'City', 'CH', '210000000003139471430009017', ''),
             'QrPayload::build()' => static fn (TracingTCPDF $pdf, ?int $amount) => QrPayload::build(EsrMode::MODE_S, 'CH4431999123000889012', $party, $party, $amount, '210000000003139471430009017', ''),
             'EsrBill::create()' => static fn (TracingTCPDF $pdf, ?int $amount) => EsrBill::create(EsrMode::MODE_S, $party, $party, 'CH4431999123000889012', 'CH5800791123000889012', $amount, '210000000003139471430009017', ''),

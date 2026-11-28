@@ -725,7 +725,8 @@ class TCPDF extends BaseTcpdf
         ?string $asset_kreuz = null,
         bool $use_optional_page_break = true,
     ): void {
-        // before the optional page break, so a rejected bill leaves the document as it was
+        // before the optional page break, so a rejected amount leaves the document as it
+        // was (mode and country codes are still checked after it, by PDFHelper)
         QrPayload::assertAmount($amount);
 
         if ($use_optional_page_break) {
@@ -793,7 +794,8 @@ class TCPDF extends BaseTcpdf
         ?string $asset_schere = null,
         ?string $asset_kreuz = null,
     ): void {
-        // before the page is started, so a rejected bill leaves the document as it was
+        // before the page is started, so a rejected amount leaves the document as it was
+        // (mode and country codes are still checked after it, by PDFHelper)
         QrPayload::assertAmount($amount);
 
         $this->addPage();

@@ -39,12 +39,7 @@ final class EsrPayment
             throw new InvalidArgumentException('EsrPayment requires at least one of qrIban / iban');
         }
 
-        if (null !== $amount && $amount < 0) {
-            throw new InvalidArgumentException('EsrPayment amount must not be negative');
-        }
-
-        if (null !== $amount && $amount > QrPayload::MAX_AMOUNT) {
-            throw new InvalidArgumentException('EsrPayment amount must not exceed 999999999.99');
-        }
+        // the same check, and the same message, as every other QR-bill entry point
+        QrPayload::assertAmount($amount);
     }
 }

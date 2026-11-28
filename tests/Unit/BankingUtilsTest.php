@@ -161,6 +161,14 @@ class BankingUtilsTest extends TestCase
      */
     public function testDigitsAreAccepted(): void
     {
+        // an empty customer identification is digits-only too - the length check answers
+        try {
+            BankingUtils::generateESRReferenceNumber('', '12345');
+            $this->fail('an empty banking customer identification was accepted');
+        } catch (InvalidArgumentException $invalidArgumentException) {
+            $this->assertSame('banking customer identification has wrong size; < 6', $invalidArgumentException->getMessage());
+        }
+
         $this->assertSame('000000000000000000000000000', BankingUtils::generateESRReferenceNumber(null, ''));
         $this->assertSame(0, BankingUtils::modulo10(''));
 

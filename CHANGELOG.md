@@ -21,14 +21,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   999 999 999.99 (Implementation Guidelines 2.3, 4.2.2, `Amt`). A negative amount used
   to be encoded into the QR code as "-1.00" while the payment part showed an empty
   amount field (`EsrPayment` already rejected it); a too large one was encoded and
-  printed as it was. `null` and `0` still mean "no amount".
+  printed as it was. `null` and `0` still mean "no amount". All entry points, `EsrPayment`
+  included, now report it with the same message ("The QR-bill amount must not be
+  negative, got … centimes." / "… must not exceed 999999999.99, got … centimes.");
+  `EsrPayment` used to say "EsrPayment amount must not be negative".
 - **`BankingUtils::generateESRReferenceNumber()` and `modulo10()` accept digits only**
   and throw an `InvalidArgumentException` for any other character, in either the
   reference number or the banking customer identification. A QR reference is digits
   only (Implementation Guidelines 2.3, 4.2.2, `Ref`); a non-digit used to be read as 0,
   so `generateESRReferenceNumber(null, 'ABC')` returned the invalid reference
   `00000000000000000000000ABC0` and `modulo10('12a4')` a check digit. The empty
-  reference number is still padded with zeros.
+  reference number is still padded with zeros. This applies to these two utilities
+  only: a finished reference handed to the QR-bill entry points
+  (`PDFHelper::addQrCodeEsr()`, `TCPDF::addQrCodeEsr*()`, `EsrPayment`) is still not
+  validated - one that does not start with "RF" is taken for a QR reference as it is.
 
 ## [8.4.0] - 2026-11-29
 
