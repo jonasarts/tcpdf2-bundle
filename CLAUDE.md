@@ -61,6 +61,19 @@ accurate, it is the only migration path there is.
   `getLogDir()`) to a `sys_get_temp_dir()` path, so nothing (e.g. FrameworkBundle's
   debug dump `config/reference.php`) is written into the bundle root.
 
+## Releasing
+
+- Release tags are always `vX.Y.Z` (annotated). Never create a bare `X.Y.Z` tag.
+- Before tagging, run `git fetch --tags origin` and check both the remote tags
+  and the Packagist version list: Packagist treats `X.Y.Z` and `vX.Y.Z` as the
+  same version, so an existing tag in either form means the version is taken.
+- Published stable versions are immutable on Packagist. Never move or re-create
+  a published tag on a different commit; new code always gets a new version.
+- Before tagging, move the `Unreleased` changelog section to `## [X.Y.Z] - <date>`.
+- A release is the pushed annotated tag only, with the message `Release X.Y.Z`
+  (`git tag -a vX.Y.Z -m "Release X.Y.Z" <commit>`); Packagist syncs via webhook.
+  No GitHub release is created (no `gh` CLI / API token).
+
 ## Drift
 
 When changing a shared convention, update the registry2 template first, then this

@@ -90,6 +90,9 @@ unit suite on a PHP 8.2-8.5 × highest/lowest matrix, and the integration suite.
 1. Move the `CHANGELOG.md` `Unreleased` section to the new version.
 2. Ensure CI is green and the QR-bill assets are committed.
 3. For a new major, check backward compatibility and bump SemVer accordingly.
-4. Tag `vX.Y.Z`, push the tag, create the GitHub release (Packagist syncs).
+4. Create the annotated tag on the release commit and push it; Packagist syncs
+   via webhook. No GitHub release is created — the tag and `CHANGELOG.md` are
+   the release record:
+   `git tag -a vX.Y.Z -m "Release X.Y.Z" <commit> && git push origin vX.Y.Z`
 5. Spot-check `composer archive` — the QR-bill assets are present, but no
    `tests/`, `docs/`, CI/tooling configs, `CONTRIBUTING.md` or `CLAUDE.md`.
