@@ -155,6 +155,11 @@ $payment = new EsrPayment(
 Party names are trimmed; a payer whose name is empty (or only whitespace) turns the
 amount and address areas into corner-marked fields to be filled in by hand.
 
+Amounts are in centimes. `null` or `0` means no amount: the bill is printed with the
+corner-marked amount field. A negative amount is rejected with an
+`InvalidArgumentException` by every entry point, before anything is drawn or a page is
+started - the QR-bill only carries 0.01 to 999 999 999.99 CHF.
+
 ### Data handling
 
 Three value objects sit behind the renderer. `TCPDF\Esr\EsrParty` holds one party —

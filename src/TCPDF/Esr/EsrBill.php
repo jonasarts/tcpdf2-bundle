@@ -63,6 +63,8 @@ final readonly class EsrBill
         ?string $reference,
         ?string $subject,
     ): self {
+        QrPayload::assertAmount($amount);
+
         $reference = ReferenceType::normalize($reference);
         $referenceType = ReferenceType::detect($reference);
 

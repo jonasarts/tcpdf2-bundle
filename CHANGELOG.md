@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **A negative amount is rejected** with an `InvalidArgumentException` by every QR-bill
+  entry point that takes one: `PDFHelper::addQrCodeEsr()`, `TCPDF::addQrCodeEsrFooter()`
+  and `addQrCodeEsrPage()`, `PDFHelper::getQrDataS()`, `QrPayload::build()` and
+  `EsrBill::create()` - before anything is drawn or a page is started. It used to be
+  encoded into the QR code as "-1.00" while the payment part showed an empty amount
+  field; the QR-bill only allows 0.01 to 999 999 999.99 (Implementation Guidelines 2.3,
+  4.2.2, `Amt`). `EsrPayment` already rejected it. `null` and `0` still mean "no
+  amount".
+
 ## [8.4.0] - 2026-11-29
 
 ### Added

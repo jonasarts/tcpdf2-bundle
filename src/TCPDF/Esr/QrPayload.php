@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
 
+use InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\ReferenceType;
 
@@ -52,6 +53,8 @@ abstract class QrPayload
         ?string $reference,
         ?string $subject,
     ): string {
+        self::assertAmount($amount);
+
         $referenceType = ReferenceType::detect($reference);
 
         $lines = [
@@ -76,6 +79,28 @@ abstract class QrPayload
         ];
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Reject an amount the QR-bill cannot carry.
+     *
+     * Implementation Guidelines 2.3, 4.2.2, element `Amt`: 0.01 to 999 999 999.99, or no
+     * amount at all. A negative one used to be encoded as such ("-1.00") while the payment
+     * part showed an empty amount field. Zero keeps its meaning of "no amount".
+     *
+     * Every entry point calls this before it draws anything or starts a page.
+     *
+     * @internal
+     *
+     * @param int|null $amount in centimes
+     *
+     * @throws InvalidArgumentException if the amount is negative
+     */
+    public static function assertAmount(?int $amount): void
+    {
+        if (null !== $amount && $amount < 0) {
+            throw new InvalidArgumentException(sprintf('The QR-bill amount must not be negative, got %d centimes.', $amount));
+        }
     }
 
     /**

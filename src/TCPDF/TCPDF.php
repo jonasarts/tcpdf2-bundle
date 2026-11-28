@@ -20,6 +20,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
 use Override;
 use ReflectionClass;
 use ReflectionFunction;
@@ -724,6 +725,9 @@ class TCPDF extends BaseTcpdf
         ?string $asset_kreuz = null,
         bool $use_optional_page_break = true,
     ): void {
+        // before the optional page break, so a rejected bill leaves the document as it was
+        QrPayload::assertAmount($amount);
+
         if ($use_optional_page_break) {
             // the bill occupies the bottom 105 mm of the page, plus a little clearance
             if ($this->getPageHeight() < EsrLayout::PART_HEIGHT + 5) {
@@ -789,6 +793,9 @@ class TCPDF extends BaseTcpdf
         ?string $asset_schere = null,
         ?string $asset_kreuz = null,
     ): void {
+        // before the page is started, so a rejected bill leaves the document as it was
+        QrPayload::assertAmount($amount);
+
         $this->addPage();
 
         $this->addQrCodeEsrFooter(
