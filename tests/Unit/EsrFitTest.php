@@ -67,6 +67,7 @@ final class EsrFitTest extends TestCase
                     }
                 }
 
+                $this->assertNoTextIsWiderThanItsBox($pdf, $case);
                 $this->assertFontSizesFollowChapter34($pdf, $case);
                 $this->assertShortenedOnlyAtTheSmallestSize($pdf, $case);
                 $this->assertShortenedMessageEndsInAnEllipsis($pdf, $subject, $case);
@@ -107,6 +108,40 @@ final class EsrFitTest extends TestCase
 
         foreach ($values as $line) {
             $this->assertStringEndsNotWith(self::ELLIPSIS, $line['text']);
+        }
+    }
+
+    /**
+     * Every text of the bill - labels and titles included - fits the box it is drawn into,
+     * at whatever outer border and with or without an amount. A box narrower than its text
+     * makes the engine break the word ("Währu" / "ng").
+     */
+    public function testNoTextIsWiderThanItsBox(): void
+    {
+        for ($border = EsrLayout::OUTER_BORDER_MIN; $border <= EsrLayout::OUTER_BORDER_MAX; $border += 0.5) {
+            foreach ([199700, null] as $amount) {
+                $pdf = new MeasuringTCPDF();
+                $pdf->setEsrOuterBorder($border);
+                $pdf->addPage();
+
+                PDFHelper::addEsrPayment(
+                    $pdf,
+                    new EsrPayment(mode: EsrMode::MODE_S, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012', amount: $amount, reference: '210000000003139471430009017', subject: 'Order from 15.06.2026'),
+                    Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH'),
+                    Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH'),
+                );
+
+                $this->assertNoTextIsWiderThanItsBox($pdf, sprintf('border %.1f mm, %s', $border, null === $amount ? 'no amount' : 'amount'));
+            }
+        }
+    }
+
+    private function assertNoTextIsWiderThanItsBox(MeasuringTCPDF $pdf, string $case): void
+    {
+        foreach ($pdf->lines as $line) {
+            if ($line['width'] > 0) {
+                $this->assertLessThanOrEqual($line['width'] + 0.001, $line['measured'], sprintf('%s: "%s" at %.1f pt is %.2f mm wide in a %.2f mm box', $case, $line['text'], $line['size'], $line['measured'], $line['width']));
+            }
         }
     }
 

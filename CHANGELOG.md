@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- QR-bill: the payment part printed its "Währung" label broken in two ("Währu" / "ng",
+  the second half over "CHF"). The bold label is 12.23 mm wide at 8 pt but was drawn into
+  a 10 mm box, and the engine breaks a word that overflows its box. The currency texts
+  now span up to the amount column in both parts; positions are unchanged.
 - QR-bill: long values no longer run out of the information section. The blocks were
   broken to their column but never checked against the height reserved for them, so a
   bill with a long creditor name and message overflowed the payment part's 63 mm, and

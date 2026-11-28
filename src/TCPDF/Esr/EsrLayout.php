@@ -219,6 +219,10 @@ abstract class EsrLayout
 
     /**
      * Width of the "CHF" currency column.
+     *
+     * Not the width the currency texts are drawn into: the bold "Währung" label is wider
+     * than this from 7 pt up, so the renderer gives both texts the whole span up to the
+     * amount column.
      */
     public const CURRENCY_COLUMN_WIDTH = 10.0;
 

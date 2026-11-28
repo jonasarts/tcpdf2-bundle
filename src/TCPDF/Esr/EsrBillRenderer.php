@@ -96,7 +96,10 @@ abstract class EsrBillRenderer
         // - Betrag
         $y += EsrLayout::RECEIPT_INFO_HEIGHT;
         $pdf->setFont('helvetica', 'B', EsrLayout::FONT_SIZE_RECEIPT_LABEL);
-        $pdf->drawText('Währung', $x, $y, EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+        // the currency column spans up to the amount column: the bold label is wider than
+        // the 10 mm the "CHF" value needs, and the engine breaks a word that overflows its box
+        $currencyWidth = EsrLayout::RECEIPT_AMOUNT_X - $x;
+        $pdf->drawText('Währung', $x, $y, $currencyWidth, EsrLayout::LABEL_HEIGHT);
         $pdf->drawText(
             'Betrag',
             $bill->hasAmount() ? EsrLayout::RECEIPT_AMOUNT_X : EsrLayout::RECEIPT_EMPTY_AMOUNT_LABEL_X,
@@ -105,7 +108,7 @@ abstract class EsrBillRenderer
             EsrLayout::LABEL_HEIGHT,
         );
         $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_RECEIPT);
-        $pdf->drawText('CHF', $x, $y + self::amountAdvance(EsrLayout::FONT_SIZE_RECEIPT), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText('CHF', $x, $y + self::amountAdvance(EsrLayout::FONT_SIZE_RECEIPT), $currencyWidth, EsrLayout::LABEL_HEIGHT);
 
         if ($bill->hasAmount()) {
             $pdf->drawText($bill->amountPrinted, EsrLayout::RECEIPT_AMOUNT_X, $y + self::amountAdvance(EsrLayout::FONT_SIZE_RECEIPT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
@@ -158,7 +161,8 @@ abstract class EsrBillRenderer
         // - Betrag
         $y += EsrLayout::QR_SIZE + EsrLayout::MARGIN;
         $pdf->setFont('helvetica', 'B', $labelSize);
-        $pdf->drawText('Währung', $x, $y, EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+        $currencyWidth = EsrLayout::PAYMENT_AMOUNT_X - $x;
+        $pdf->drawText('Währung', $x, $y, $currencyWidth, EsrLayout::LABEL_HEIGHT);
         $pdf->drawText(
             'Betrag',
             $bill->hasAmount() ? EsrLayout::PAYMENT_AMOUNT_X : EsrLayout::PAYMENT_EMPTY_AMOUNT_LABEL_X,
@@ -167,7 +171,7 @@ abstract class EsrBillRenderer
             EsrLayout::LABEL_HEIGHT,
         );
         $pdf->setFont('helvetica', '', $valueSize);
-        $pdf->drawText('CHF', $x, $y + self::amountAdvance($valueSize), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText('CHF', $x, $y + self::amountAdvance($valueSize), $currencyWidth, EsrLayout::LABEL_HEIGHT);
 
         if ($bill->hasAmount()) {
             $pdf->drawText($bill->amountPrinted, EsrLayout::PAYMENT_AMOUNT_X, $y + self::amountAdvance($valueSize), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
