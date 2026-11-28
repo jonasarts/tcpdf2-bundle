@@ -214,6 +214,23 @@ final class DrawingPrimitivesTest extends TestCase
     }
 
     /**
+     * The document method is the helper, called on itself.
+     */
+    public function testDocumentDefaultFontsAreTheHelpers(): void
+    {
+        $viaHelper = new TracingTCPDF();
+        $viaHelper->startTrace();
+        PDFHelper::addDefaultFonts($viaHelper);
+
+        $viaDocument = new TracingTCPDF();
+        $viaDocument->startTrace();
+        $viaDocument->addDefaultFonts();
+
+        $this->assertNotSame([], $viaDocument->trace);
+        $this->assertSame($viaHelper->trace, $viaDocument->trace);
+    }
+
+    /**
      * The debug grid steps across and down the page in 10 mm squares.
      *
      * The top row runs one square past the right edge. `getPageWidth()` reports
