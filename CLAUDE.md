@@ -87,9 +87,11 @@ accurate, it is the only migration path there is.
   interface (and a service alias) before it becomes final, so users can still mock
   it. Never enable Rector's `FinalizeClassesWithoutChildrenRector`: it finalizes
   public API without a deprecation period. Exempt: the bundle class and
-  `TCPDF\TCPDF` (it extends the upstream engine, whose whole API is the service's
-  API - see `tests/Unit/FinalityConventionTest.php` for the reason). The sweep in
-  that test fails on any other concrete class that is neither final nor `@final`.
+  `TCPDF\TCPDF`, a **documented extension point** (docs/02-basic-usage.md,
+  "Extending the service"; `ExtensionPointTest` runs the documented subclass) - it
+  must never become final or `@final`, and its public/protected API is SemVer.
+  The sweep in `tests/Unit/FinalityConventionTest.php` fails on any other concrete
+  class that is neither final nor `@final`, and on an exception that is.
 - Public services (the `TCPDF` service) are tested against the real container
   (`self::$kernel->getContainer()`), not `self::getContainer()`, which also
   exposes private services.

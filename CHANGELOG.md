@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `TCPDF\TCPDF` is a documented extension point: extend it for document types of your
+  own (docs/02-basic-usage.md, "Extending the service"). It stays non-final; its public
+  and protected API follows SemVer.
 - **`TCPDF::setEsrOuterBorder()` accepts at most 7 mm instead of 15 mm** and throws the
   existing `InvalidArgumentException` above that. From 8.13 mm the receipt's "Währung"
   label ran into "Betrag" on a bill without an amount, whose position the Style Guide
@@ -44,8 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Extending `TCPDF\Types\Rect` is deprecated (`@final since 8.4.0`); it will be
   `final` in 9.0. Hold a `Rect` in your own type instead. Symfony's DebugClassLoader
-  reports such subclasses. `TCPDF\TCPDF` stays extensible: it extends the upstream
-  engine, whose API it is.
+  reports such subclasses.
 
 ### Fixed
 

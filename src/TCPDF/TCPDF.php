@@ -30,6 +30,11 @@ use ReflectionFunction;
  * Built on {@see BaseTcpdf} (`tecnickcom/tc-lib-pdf`), the modern successor
  * of the legacy `tecnickcom/tcpdf` engine.
  *
+ * A documented extension point: applications extend it for document types of their own
+ * (docs/02-basic-usage.md, "Extending the service"), so it stays non-final. Its public
+ * and protected API follows SemVer. The QR-bill and address-box renderers draw through
+ * the public primitives, so an override of one of them applies to those as well.
+ *
  * Two things the upstream engine does not do for us are handled here:
  *
  * - **Fonts.** tc-lib-pdf ships no font definitions; they are normally generated into

@@ -32,7 +32,7 @@ final class FinalityConventionTest extends TestCase
      */
     private const EXCEPTIONS = [
         'jonasarts\Bundle\TCPDFBundle\TCPDFBundle' => 'bundle class',
-        'jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF' => 'extends the upstream engine (Com\Tecnick\Pdf\Tcpdf), whose whole API is the service\'s API: an interface cannot stand in for it, so making it final would leave users unable to mock or decorate the service',
+        'jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF' => 'documented extension point (docs/02-basic-usage.md, "Extending the service"): it extends the upstream engine, whose whole API is the service\'s API, and applications extend it in turn',
     ];
 
     public function testEveryConcreteClassIsFinalMarkedFinalOrAnException(): void
@@ -61,6 +61,8 @@ final class FinalityConventionTest extends TestCase
 
             if (\array_key_exists($class, self::EXCEPTIONS)) {
                 $this->assertFalse($reflection->isFinal(), $class.' is listed as an exception but is final');
+                // an @final annotation would make DebugClassLoader report every subclass
+                $this->assertDoesNotMatchRegularExpression('/^\s*\*\s*@final\b/m', (string) $reflection->getDocComment(), $class.' is listed as an exception but marked @final');
 
                 continue;
             }

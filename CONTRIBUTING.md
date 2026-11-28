@@ -75,7 +75,8 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   first so it stays mockable. Rector's `FinalizeClassesWithoutChildrenRector`
   stays off. `tests/Unit/FinalityConventionTest.php` sweeps `src/` and fails on a
   concrete class that is neither final, `@final` nor a listed exception (the
-  bundle class; `TCPDF\TCPDF`, which extends the upstream engine), and on an
+  bundle class; `TCPDF\TCPDF`, a documented extension point - see
+  docs/02-basic-usage.md), on an exception that is final or `@final`, and on an
   exception that no longer exists.
 - **Dist hygiene**: dev/test/doc/CI/tooling files are kept out of the dist via
   `.gitattributes export-ignore`. `composer.lock` is git-ignored.

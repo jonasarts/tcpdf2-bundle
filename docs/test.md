@@ -96,7 +96,11 @@ Swiss QR-bill logic:
 - `FontResolutionTest` — which standard Helvetica face each family/style pair selects
   in the PDF, including the legacy `helveticaB`.
 - `FinalityConventionTest` — sweeps `src/`: every concrete class is final, marked
-  `@final`, or a listed exception (and every listed exception still exists).
+  `@final`, or a listed exception (and every listed exception still exists and is
+  neither final nor `@final`).
+- `ExtensionPointTest` — `TCPDF` is a documented extension point; the example subclass
+  from [Using the bundle](02-basic-usage.md#extending-the-service)
+  (`tests/Support/InvoicePdf.php`) renders its own content and the bundle's QR-bill.
 
 Run only the unit suite:
 

@@ -87,4 +87,64 @@ few convenience primitives:
 Read the upstream documentation at [tcpdf.org](https://tcpdf.org) and in the
 [tc-lib-pdf repository](https://github.com/tecnickcom/tc-lib-pdf).
 
+## Extending the service
+
+`jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF` is a documented extension point: extend it
+for a document type of your own — a letterhead, an invoice layout — and keep everything
+the bundle adds, the QR-bill included. It stays non-final in future versions; its public
+and protected API follows Semantic Versioning, its private members are not part of it.
+
+```php
+namespace App\Pdf;
+
+use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
+
+final class InvoicePdf extends TCPDF
+{
+    public function __construct()
+    {
+        parent::__construct('P', 'mm', 'A4');
+
+        $this->registerFooter(fn (int $pid): string => $this->getTextCell('Page '.($pid + 1), $pid, 0, 285, $this->getPageWidth(), 5, halign: 'C'));
+    }
+
+    public function addLetterhead(string $company): void
+    {
+        $this->setFont('helvetica', 'B', 14);
+        $this->drawText($company, 20, 15, 170, 6);
+        $this->setFont('helvetica', '', 10);
+    }
+}
+```
+
+```php
+$pdf = new InvoicePdf();
+$pdf->addPage();
+$pdf->addLetterhead('Muster AG');
+$pdf->addEsrPaymentFooter($payment, $recipient, $payer);
+```
+
+Things to know:
+
+- **Call the parent constructor.** It registers the bundled fonts and the file sandbox
+  the QR-bill images need; pass `$extraAllowedPaths` / `$subsetFonts` through if you
+  use them.
+- **Headers and footers are closures**, registered with `registerHeader()` /
+  `registerFooter()` — there is no `Header()` / `Footer()` to override (see
+  [UPGRADE.md](../UPGRADE.md)).
+- **The factories build the base class.** `createA3()` … `createA6()` return a `TCPDF`,
+  also when called on your subclass; instantiate your class with `new`.
+- **Overriding a drawing method changes the bundle's output too.** The QR-bill and the
+  address boxes draw through the public primitives — `setFont()`, `drawText()`,
+  `drawLine()`, `drawRect()`, `drawCornerRect()`, `drawImage()`, `drawQrCode()`. An
+  override applies to them as well, which is useful for instrumentation (the bundle's own
+  tests record the QR-bill layout that way) and a risk for anything else: the bill's
+  geometry is prescribed.
+- **Your class is your service.** The bundle registers `TCPDF` itself; with Symfony's
+  default `App\` resource loading your subclass is registered and autowired like any
+  other class of yours.
+
+`tests/Support/InvoicePdf.php` is this example, apart from its namespace;
+`ExtensionPointTest` keeps it working.
+
 [Return to the index.](index.md)
