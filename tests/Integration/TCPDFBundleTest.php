@@ -60,4 +60,39 @@ class TCPDFBundleTest extends KernelTestCase
         $this->assertInstanceOf(TCPDF::class, $pdf);
         $this->assertInstanceOf(BaseTcpdf::class, $pdf);
     }
+
+    /**
+     * The service is promised public (fetchable by id), so check the real container:
+     * self::getContainer() is the test container, which also exposes private services.
+     */
+    public function testServiceIsPublic(): void
+    {
+        self::bootKernel();
+
+        $container = self::$kernel?->getContainer();
+
+        $this->assertNotNull($container);
+        $this->assertTrue($container->has(TCPDF::class));
+        $this->assertInstanceOf(TCPDF::class, $container->get(TCPDF::class));
+    }
+
+    /**
+     * The kernel keeps its files in a temp dir of its own per checkout, PHP version and
+     * installed dependency set: the compiled container is not invalidated when vendor/
+     * changes, so a shared dir lets one checkout load a container compiled by another and
+     * fail with missing classes.
+     */
+    public function testKernelFilesLiveInATempDirPerCheckoutPhpAndDependencies(): void
+    {
+        $root = \dirname(__DIR__, 2);
+        $installed = $root.'/vendor/composer/installed.json';
+        $this->assertFileExists($installed);
+
+        $dir = sys_get_temp_dir().'/tcpdf2-bundle/'.hash('xxh128', $root.'|'.\PHP_VERSION.'|'.filemtime($installed));
+        $kernel = new TestKernel('test', true);
+
+        $this->assertSame($dir, $kernel->getProjectDir());
+        $this->assertSame($dir.'/cache/test', $kernel->getCacheDir());
+        $this->assertSame($dir.'/logs', $kernel->getLogDir());
+    }
 }
