@@ -83,6 +83,23 @@ class DtoTest extends TestCase
         new EsrPayment(EsrMode::MODE_K, 'CH44', 'CH58', -1);
     }
 
+    /**
+     * The DTO rejects an amount above 999 999 999.99 itself, when it is built - not only
+     * the renderer it is later handed to.
+     */
+    public function testEsrPaymentRejectsAmountAboveTheMaximum(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('EsrPayment amount must not exceed 999999999.99');
+
+        new EsrPayment(EsrMode::MODE_K, 'CH44', 'CH58', 99_999_999_999 + 1);
+    }
+
+    public function testEsrPaymentAcceptsTheMaximumAmount(): void
+    {
+        $this->assertSame(99_999_999_999, (new EsrPayment(EsrMode::MODE_K, 'CH44', 'CH58', 99_999_999_999))->amount);
+    }
+
     public function testAddressBoxOptionsLegacyArray(): void
     {
         $options = new AddressBoxOptions('P.P.', 'CH-2501 Biel', true);

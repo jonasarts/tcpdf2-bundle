@@ -15,6 +15,7 @@ namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Dto;
 
 use InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
 
 /**
  * Immutable payment value object for the Swiss QR-bill (ESR).
@@ -40,6 +41,10 @@ final class EsrPayment
 
         if (null !== $amount && $amount < 0) {
             throw new InvalidArgumentException('EsrPayment amount must not be negative');
+        }
+
+        if (null !== $amount && $amount > QrPayload::MAX_AMOUNT) {
+            throw new InvalidArgumentException('EsrPayment amount must not exceed 999999999.99');
         }
     }
 }

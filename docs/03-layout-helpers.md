@@ -156,9 +156,10 @@ Party names are trimmed; a payer whose name is empty (or only whitespace) turns 
 amount and address areas into corner-marked fields to be filled in by hand.
 
 Amounts are in centimes. `null` or `0` means no amount: the bill is printed with the
-corner-marked amount field. A negative amount is rejected with an
+corner-marked amount field. An amount below zero or above 999 999 999.99 CHF
+(`QrPayload::MAX_AMOUNT`, 99 999 999 999 centimes) is rejected with an
 `InvalidArgumentException` by every entry point, before anything is drawn or a page is
-started - the QR-bill only carries 0.01 to 999 999 999.99 CHF.
+started - the QR-bill carries nothing outside that range.
 
 ### Data handling
 

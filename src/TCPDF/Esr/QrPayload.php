@@ -35,6 +35,12 @@ abstract class QrPayload
     public const LINE_COUNT = 34;
 
     /**
+     * The largest amount a QR-bill carries, in centimes: 999 999 999.99 CHF
+     * (Implementation Guidelines 2.3, 4.2.2, element `Amt`).
+     */
+    public const MAX_AMOUNT = 99_999_999_999;
+
+    /**
      * Fields of the "ultimate creditor" block, unused but positionally required.
      */
     private const ULTIMATE_CREDITOR_LINES = 7;
@@ -86,7 +92,8 @@ abstract class QrPayload
      *
      * Implementation Guidelines 2.3, 4.2.2, element `Amt`: 0.01 to 999 999 999.99, or no
      * amount at all. A negative one used to be encoded as such ("-1.00") while the payment
-     * part showed an empty amount field. Zero keeps its meaning of "no amount".
+     * part showed an empty amount field, a too large one as it was. Zero keeps its meaning
+     * of "no amount".
      *
      * Every entry point calls this before it draws anything or starts a page.
      *
@@ -94,12 +101,16 @@ abstract class QrPayload
      *
      * @param int|null $amount in centimes
      *
-     * @throws InvalidArgumentException if the amount is negative
+     * @throws InvalidArgumentException if the amount is negative or above {@see MAX_AMOUNT}
      */
     public static function assertAmount(?int $amount): void
     {
         if (null !== $amount && $amount < 0) {
             throw new InvalidArgumentException(sprintf('The QR-bill amount must not be negative, got %d centimes.', $amount));
+        }
+
+        if (null !== $amount && $amount > self::MAX_AMOUNT) {
+            throw new InvalidArgumentException(sprintf('The QR-bill amount must not exceed 999999999.99, got %d centimes.', $amount));
         }
     }
 

@@ -7,16 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `QrPayload::MAX_AMOUNT`: the largest amount a QR-bill carries, in centimes.
+
 ### Changed
 
-- **A negative amount is rejected** with an `InvalidArgumentException` by every QR-bill
-  entry point that takes one: `PDFHelper::addQrCodeEsr()`, `TCPDF::addQrCodeEsrFooter()`
-  and `addQrCodeEsrPage()`, `PDFHelper::getQrDataS()`, `QrPayload::build()` and
-  `EsrBill::create()` - before anything is drawn or a page is started. It used to be
-  encoded into the QR code as "-1.00" while the payment part showed an empty amount
-  field; the QR-bill only allows 0.01 to 999 999 999.99 (Implementation Guidelines 2.3,
-  4.2.2, `Amt`). `EsrPayment` already rejected it. `null` and `0` still mean "no
-  amount".
+- **An amount below zero or above 999 999 999.99 is rejected** with an
+  `InvalidArgumentException` by every QR-bill entry point that takes one:
+  `PDFHelper::addQrCodeEsr()`, `TCPDF::addQrCodeEsrFooter()` and `addQrCodeEsrPage()`,
+  `PDFHelper::getQrDataS()`, `QrPayload::build()`, `EsrBill::create()` and `EsrPayment`
+  - before anything is drawn or a page is started. The QR-bill only allows 0.01 to
+  999 999 999.99 (Implementation Guidelines 2.3, 4.2.2, `Amt`). A negative amount used
+  to be encoded into the QR code as "-1.00" while the payment part showed an empty
+  amount field (`EsrPayment` already rejected it); a too large one was encoded and
+  printed as it was. `null` and `0` still mean "no amount".
 
 ## [8.4.0] - 2026-11-29
 

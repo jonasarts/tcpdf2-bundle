@@ -200,17 +200,19 @@ final class EsrEntryPointsTest extends TestCase
     }
 
     /**
-     * A negative amount is rejected by every entry point that takes one, before anything
-     * is drawn: the QR-bill allows 0.01 to 999 999 999.99 or no amount (Implementation
-     * Guidelines 2.3, 4.2.2, element Amt). It used to be encoded as "-1.00" while the
-     * payment part showed an empty amount field.
+     * An amount the QR-bill cannot carry is rejected by every entry point that takes one,
+     * before anything is drawn or a page is started: the QR-bill allows 0.01 to
+     * 999 999 999.99 or no amount (Implementation Guidelines 2.3, 4.2.2, element Amt). A
+     * negative amount used to be encoded as "-1.00" while the payment part showed an empty
+     * amount field; a too large one was encoded and printed as it was.
      *
-     * Zero keeps its meaning of "no amount" (an open bill), and one centime is accepted.
+     * @param list<int> $amounts
      */
-    public function testEveryEntryPointRejectsANegativeAmount(): void
+    #[DataProvider('rejectedAmountProvider')]
+    public function testEveryEntryPointRejectsAnAmountOutsideTheRange(array $amounts, string $message): void
     {
         foreach ($this->amountEntryPoints() as $name => $call) {
-            foreach ([-1, -199700, \PHP_INT_MIN] as $amount) {
+            foreach ($amounts as $amount) {
                 $pdf = new TracingTCPDF();
                 $pdf->addPage();
                 $pdf->startTrace();
@@ -219,14 +221,36 @@ final class EsrEntryPointsTest extends TestCase
                     $call($pdf, $amount);
                     $this->fail(sprintf('%s accepted the amount %d', $name, $amount));
                 } catch (InvalidArgumentException $e) {
-                    $this->assertStringContainsString('must not be negative', $e->getMessage(), $name);
+                    $this->assertStringContainsString($message, $e->getMessage(), $name);
                 }
 
                 $this->assertSame([], $pdf->trace, $name.': drew before rejecting');
                 $this->assertSame(1, $pdf->getNumPages(), $name.': started a page before rejecting');
             }
+        }
+    }
 
-            foreach ([0, 1, null] as $amount) {
+    /**
+     * @return iterable<string, array{0: list<int>, 1: string}>
+     */
+    public static function rejectedAmountProvider(): iterable
+    {
+        yield 'negative' => [[-1, -199700, \PHP_INT_MIN], 'must not be negative'];
+        yield 'above 999 999 999.99' => [[99_999_999_999 + 1, 100_000_000_000_00, \PHP_INT_MAX], 'must not exceed 999999999.99'];
+    }
+
+    /**
+     * Zero keeps its meaning of "no amount" (an open bill); one centime and the maximum
+     * are accepted by every entry point.
+     */
+    public function testEveryEntryPointAcceptsTheRange(): void
+    {
+        $entryPoints = $this->amountEntryPoints();
+        $amounts = [null, 0, 1, 99_999_999_999];
+        $accepted = 0;
+
+        foreach ($entryPoints as $name => $call) {
+            foreach ($amounts as $amount) {
                 $pdf = new TracingTCPDF();
                 $pdf->addPage();
 
@@ -235,8 +259,25 @@ final class EsrEntryPointsTest extends TestCase
                 } catch (Throwable $e) {
                     $this->fail(sprintf('%s rejected the amount %s: %s', $name, var_export($amount, true), $e->getMessage()));
                 }
+
+                ++$accepted;
             }
         }
+
+        $this->assertSame(\count($entryPoints) * \count($amounts), $accepted);
+    }
+
+    /**
+     * The maximum is encoded and printed exactly: centimes are divided into francs as a
+     * float, which is exact for every amount the range allows.
+     */
+    public function testTheMaximumAmountIsEncodedAndPrintedExactly(): void
+    {
+        $party = new EsrParty(name: 'Robert Schneider AG', street: 'Rue du Lac', buildingNumber: '1268', postalCode: '2501', city: 'Biel', countryCode: 'CH');
+        $bill = EsrBill::create(EsrMode::MODE_S, $party, $party, 'CH4431999123000889012', 'CH5800791123000889012', 99_999_999_999, '210000000003139471430009017', '');
+
+        $this->assertSame('999999999.99', $bill->amountPrinted);
+        $this->assertSame('999999999.99', explode("\n", $bill->qrPayload())[18]);
     }
 
     /**
