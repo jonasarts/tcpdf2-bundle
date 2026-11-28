@@ -179,6 +179,10 @@ final class EsrRenderingTest extends TestCase
     {
         yield 'below the prescribed margin' => [4.9];
         yield 'wider than the column can take' => [15.1];
+        // every comparison with NaN is false, so a range check written as "reject if
+        // below or above" lets it through
+        yield 'not a number' => [\NAN];
+        yield 'infinite' => [\INF];
     }
 
     /**

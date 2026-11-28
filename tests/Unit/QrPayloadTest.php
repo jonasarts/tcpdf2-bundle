@@ -211,6 +211,59 @@ class QrPayloadTest extends TestCase
     }
 
     /**
+     * A reference is often copied from a printed bill, grouped. Neither reference type
+     * allows whitespace (Implementation Guidelines 2.3, 4.2.2, element Ref: QRR is 27
+     * digits, SCOR up to 25 alphanumerics), so whitespace anywhere in the input must leave
+     * both the encoded and the printed reference exactly as for the compact form.
+     *
+     * Swept over every insertion point and several kinds of whitespace, through both the
+     * bill and the payload builder the positional API calls directly.
+     */
+    #[DataProvider('compactReferenceProvider')]
+    public function testWhitespaceInTheReferenceIsIgnored(string $compact): void
+    {
+        $expected = $this->referenceAsBuilt($compact);
+
+        foreach (['', ' ', "\t", '   ', "\u{00A0}"] as $space) {
+            for ($i = 0, $n = \strlen($compact); $i <= $n; ++$i) {
+                $reference = substr($compact, 0, $i).$space.substr($compact, $i).' ';
+
+                $this->assertSame($expected, $this->referenceAsBuilt($reference), sprintf('reference %s', json_encode($reference)));
+            }
+        }
+    }
+
+    /**
+     * @return iterable<string, array{0: string}>
+     */
+    public static function compactReferenceProvider(): iterable
+    {
+        yield 'QRR' => ['210000000003139471430009017'];
+        yield 'SCOR' => ['RF18539007547034'];
+    }
+
+    /**
+     * The reference as the bill encodes it, as it prints it, and as the payload builder
+     * encodes it.
+     *
+     * @return array{0: string, 1: string, 2: string}
+     */
+    private function referenceAsBuilt(string $reference): array
+    {
+        $recipient = new EsrParty(name: 'R', street: 'S', buildingNumber: '1', postalCode: '2501', city: 'Biel', countryCode: 'CH');
+        $sender = new EsrParty(name: 'Sender', countryCode: 'CH');
+
+        $bill = EsrBill::create(EsrMode::MODE_S, $recipient, $sender, 'CH4431999123000889012', 'CH5800791123000889012', 100, $reference, '');
+        $direct = QrPayload::build(EsrMode::MODE_S, 'CH4431999123000889012', $recipient, $sender, 100, $reference, '');
+
+        return [
+            explode("\n", $bill->qrPayload())[28],
+            $bill->referenceFormatted,
+            explode("\n", $direct)[28],
+        ];
+    }
+
+    /**
      * The QR payload is plain text and must NOT be escaped - a bank scanner reads the
      * bytes, not HTML.
      */

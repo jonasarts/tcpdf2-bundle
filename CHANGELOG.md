@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ReferenceType::normalize()`: a payment reference with all whitespace removed, the
+  form in which it is encoded.
 - Local cleanup workflow: `composer fix` (Rector, then PHP-CS-Fixer),
   `composer check` (all gates, report only), and a versioned pre-commit hook
   (`.githooks/pre-commit`: cs-check, rector-check, phpstan; activate with
@@ -20,6 +22,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `PDFHelper::FONT_BOLD` (`'helveticaB'`) now selects Helvetica Bold. The family name
+  went to the engine as given, so the PDF referenced a font named `helveticab` - not one
+  of the standard 14, which leaves the face to the viewer's substitution. This affected
+  the bold line of the address boxes as well. `getFont()` still reports the family as
+  passed.
+- A payment reference containing whitespace - typically one copied from a printed bill,
+  in groups - was encoded into the QR code with the spaces and printed regrouped around
+  them ("21  0000 0 000 03 …"); a Creditor Reference with a space after the "R" was
+  even taken for a QR reference and paid to the QR-IBAN. Whitespace is now dropped
+  before the type is detected.
+- `TCPDF::setEsrOuterBorder()` rejected values outside 5-15 mm, but let `NAN` through.
 - CI: Rector 2.8's `DirnameDirConcatStringToDirectStringPathRector` is skipped; its
   rewrite to `__DIR__.'/../…'` would put `..` into the asset paths, which the
   engine's file sandbox rejects.
