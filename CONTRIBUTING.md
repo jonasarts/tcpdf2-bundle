@@ -86,7 +86,8 @@ like `src` and `tests`.
 `.github/workflows/ci.yml` enforces on every push/PR: `composer validate
 --strict`, `composer normalize --dry-run`, `cs-check`, `rector-check`,
 `phpstan`, `composer-require-checker`, `composer-unused`, `composer audit`, the
-unit suite on a PHP 8.2-8.5 × highest/lowest matrix, and the integration suite.
+unit suite on a PHP 8.2-8.5 × highest/lowest matrix, and the integration suite
+on PHP 8.2-8.5.
 
 `composer-unused.php` ignores `symfony/yaml` — a real runtime dependency
 (loader-imported `services.yaml`) the tool cannot detect.

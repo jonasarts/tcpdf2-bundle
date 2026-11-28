@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Test kernel uses a temporary project dir (no artifacts in the bundle root).
+- CI: the integration suite runs on PHP 8.2-8.5 instead of 8.4 only.
 
 ### Fixed
 

@@ -149,16 +149,26 @@ vendor/bin/phpunit --testsuite unit --filter testGeneratesEsrReference
 Coverage needs Xdebug or PCOV. With one of them enabled:
 
 ```bash
-XDEBUG_MODE=coverage vendor/bin/phpunit --testsuite unit --coverage-text
+rm -rf "$(php -r 'echo sys_get_temp_dir();')/tcpdf2-bundle"
+XDEBUG_MODE=coverage vendor/bin/phpunit --testsuite unit,integration --coverage-text
 ```
+
+Name both suites: `phpunit.dist.xml` defaults to `unit` alone, and the bundle
+class is only exercised by the integration suite. Clear the kernel cache first -
+a container compiled by an earlier run is reused, so the bundle's wiring code
+does not run again and reads as uncovered. The same applies to a second checkout
+or another dependency set on the same machine: they share that cache directory,
+and a container compiled against different Symfony versions fails to boot.
 
 The covered sources are restricted to `src/` (see the `<source>` block in
 `phpunit.dist.xml`).
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the whole chain on a PHP 8.2-8.5 matrix:
-`composer test`, `composer test-integration`, PHPStan, `composer rector-check`
-and `composer cs-check`. A green pipeline is the release gate.
+`.github/workflows/ci.yml` runs the quality gates (PHPStan, `composer
+rector-check`, `composer cs-check` and the composer checks) on PHP 8.4,
+`composer test` on a PHP 8.2-8.5 × highest/lowest dependency matrix, and
+`composer test-integration` on PHP 8.2-8.5. A green pipeline is the release
+gate.
 
 [Return to the index.](index.md)
