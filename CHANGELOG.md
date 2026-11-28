@@ -27,8 +27,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   label ran into "Betrag" on a bill without an amount, whose position the Style Guide
   fixes; 7 mm keeps a millimetre between them and still covers a quarter-inch (6.35 mm)
   non-printable edge. The standard itself prescribes 5 mm, the default.
-- Test kernel uses a temporary project dir (no artifacts in the bundle root).
-- CI: the integration suite runs on PHP 8.2-8.5 instead of 8.4 only.
+- Development tooling (not part of the dist):
+  - Test kernel uses a temporary project dir (no artifacts in the bundle root),
+    unique per checkout, PHP version and installed dependency set, so no checkout
+    loads a container compiled by another.
+  - `phpunit.dist.xml` fails on warnings, deprecations and risky tests.
+  - CI: GitHub Actions pinned to commit SHAs, `composer-require-checker` 4.24.0 and
+    `composer-unused` 0.9.6 pinned; Renovate pins action digests and waits 3 days
+    before auto-merging. The integration suite runs on PHP 8.2-8.5 (was 8.4 only)
+    with highest and, on 8.2/8.3, lowest dependencies; on 8.4/8.5 Symfony 7.0
+    raises deprecations inside `vendor/` only.
+  - The public `TCPDF` service is tested against the real container, and a test
+    sweeps `src/` for the class finality convention.
+
+### Deprecated
+
+- Extending `TCPDF\Types\Rect` is deprecated (`@final since 8.4.0`); it will be
+  `final` in 9.0. Hold a `Rect` in your own type instead. Symfony's DebugClassLoader
+  reports such subclasses. `TCPDF\TCPDF` stays extensible: it extends the upstream
+  engine, whose API it is.
 
 ### Fixed
 
