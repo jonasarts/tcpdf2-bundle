@@ -72,7 +72,7 @@ Zahlteil (payment part)
 | Title "Zahlteil", 11 pt bold | 67 | 5 | 148 | — | Grid | = |
 | **QR code** | 67 | 17 | **46** | **46** | Grid | = |
 | Swiss cross, centred on the code | 86.5 | 36.5 | 7 | 7 | Grid | = |
-| Information column, 10 pt / 8 pt bold headings | 118 | 5 | 87 | ≤ 63 | Grid | = |
+| Information column, 10 pt / 8 pt bold headings (smaller for long values, see below) | 118 | 5 | 87 | ≤ 63 | Grid | = |
 | Heading "Zahlbar durch" | 118 | follows the blocks | 87 | — | p18 | = |
 | Heading "Zahlbar durch (Name/Adresse)" (no payer) | 118 | follows the blocks | 87 | — | p23 | = |
 | **Payer field** (no payer) | 118 | follows the heading | **65** | **25** | p7 | = |
@@ -124,6 +124,28 @@ to it:
 
 Measured off page 23 between cap heights, and between the heading's cap height and the
 field's stroke. Both parts agree on the ratio, so it carries across the type sizes.
+
+Long values
+-----------
+
+Lines wider than their column are broken between words, or inside a word wider than the
+column. When the broken blocks no longer fit the height reserved for them (56 mm in the
+receipt, 63 mm in the payment part), the renderer applies the measures the Implementation
+Guidelines allow, in this order:
+
+1. **Smaller type, payment part only.** Chapter 3.4 lets its headings and values range
+   from 6 to 10 pt, headings 2 pt below their values. The part steps down from 10/8 pt in
+   0.5 pt steps to 8/6 pt, and the "Währung" / "Betrag" labels and the amount follow, as
+   the "Amount" and "Details" headings must be the same size. The receipt is fixed at
+   8/6 pt and skips this step.
+2. **Shorter additional information.** "Zusätzliche Informationen" gives up lines from the
+   end and is marked with "..." (chapter 3.5.4).
+3. **Shorter names and address lines.** Names are held to two lines and every other value
+   to one, each marked with "..." where it is cut (chapters 3.5.4 and 3.6.2 allow
+   truncating the names).
+
+A bill that fits at the standard size is drawn exactly as before. Only the printed text is
+shortened - the Swiss QR Code always carries the complete values.
 
 Known residual
 --------------

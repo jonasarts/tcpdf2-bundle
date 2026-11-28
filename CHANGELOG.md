@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `EsrLayout::FONT_SIZE_PAYMENT_MIN`, `FONT_SIZE_PAYMENT_STEP` and
+  `paymentFontSizes()`: the sizes the payment part may be set in. `EsrInfoBlock` takes
+  the optional `nameLine` and `message` arguments that tell the renderer what it may
+  shorten.
 - `ReferenceType::normalize()`: a payment reference with all whitespace removed, the
   form in which it is encoded.
 - Local cleanup workflow: `composer fix` (Rector, then PHP-CS-Fixer),
@@ -23,6 +27,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- QR-bill: long values no longer run out of the information section. The blocks were
+  broken to their column but never checked against the height reserved for them, so a
+  bill with a long creditor name and message overflowed the payment part's 63 mm, and
+  values at their permitted maximum ran off the page. The renderer now applies the
+  measures of the Implementation Guidelines in order: the payment part is set smaller,
+  in 0.5 pt steps down to 8/6 pt (chapter 3.4; the amount section follows, as the
+  "Amount" and "Details" headings must match); then the additional information is
+  shortened and marked "..." (3.5.4); then names are held to two lines and other values
+  to one, likewise marked. The receipt keeps its fixed 8/6 pt and is only shortened. A
+  bill that fits at 10/8 pt is drawn exactly as before, and the QR code always carries
+  the complete values. See "Long values" in docs/04-qr-bill-geometry.md.
 - `PDFHelper::FONT_BOLD` (`'helveticaB'`) now selects Helvetica Bold. The family name
   went to the engine as given, so the PDF referenced a font named `helveticab` - not one
   of the standard 14, which leaves the face to the viewer's substitution. This affected

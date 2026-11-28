@@ -30,6 +30,11 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 abstract class EsrBillRenderer
 {
     /**
+     * Marks shortened text, as chapter 3.5.4 of the Implementation Guidelines prescribes.
+     */
+    private const ELLIPSIS = '...';
+
+    /**
      * @param string $scissorsAsset absolute path of the scissors glyph
      * @param string $crossAsset    absolute path of the Swiss cross
      */
@@ -37,9 +42,13 @@ abstract class EsrBillRenderer
     {
         $outerBorder = $pdf->getEsrOuterBorder();
 
+        // Lines are measured on a document of their own while the layout is decided, so
+        // trying a size leaves no font switch behind in the bill's content stream.
+        $probe = new TCPDF();
+
         self::drawSeparators($pdf, $scissorsAsset, $outerBorder);
-        self::drawReceipt($pdf, $bill, $outerBorder);
-        self::drawPaymentPart($pdf, $bill, $crossAsset, $outerBorder);
+        self::drawReceipt($pdf, $probe, $bill, $outerBorder);
+        self::drawPaymentPart($pdf, $probe, $bill, $crossAsset, $outerBorder);
     }
 
     /**
@@ -58,11 +67,14 @@ abstract class EsrBillRenderer
     /**
      * Empfangsschein - the left part the payer keeps.
      */
-    private static function drawReceipt(TCPDF $pdf, EsrBill $bill, float $outerBorder): void
+    private static function drawReceipt(TCPDF $pdf, TCPDF $probe, EsrBill $bill, float $outerBorder): void
     {
         $x = $outerBorder;
         $contentWidth = EsrLayout::receiptContentWidth($outerBorder);
         $y = EsrLayout::TOP;
+
+        // chapter 3.4 fixes the receipt's sizes, so too long values can only be shortened
+        [, $plan] = self::fitInfoBlocks($probe, EsrInfoBlocks::receipt($bill), $contentWidth, EsrLayout::RECEIPT_INFO_HEIGHT, [EsrLayout::FONT_SIZE_RECEIPT]);
 
         // - Titel
         $y += EsrLayout::MARGIN;
@@ -72,15 +84,7 @@ abstract class EsrBillRenderer
 
         // - Angaben
         $y += EsrLayout::TITLE_HEIGHT;
-        $blockHeight = self::drawInfoBlocks(
-            $pdf,
-            EsrInfoBlocks::receipt($bill),
-            $x,
-            $y,
-            $contentWidth,
-            EsrLayout::FONT_SIZE_RECEIPT_HEADING,
-            EsrLayout::FONT_SIZE_RECEIPT,
-        );
+        $blockHeight = self::drawInfoBlocks($pdf, $plan, $x, $y, $contentWidth, EsrLayout::FONT_SIZE_RECEIPT);
 
         // No payer -> fill-in box below the blocks just drawn. Its 52 mm span the receipt
         // between its prescribed 5 mm margins, so it is anchored there rather than at the
@@ -126,17 +130,22 @@ abstract class EsrBillRenderer
     /**
      * Zahlteil - the right part, carrying the QR code.
      */
-    private static function drawPaymentPart(TCPDF $pdf, EsrBill $bill, string $crossAsset, float $outerBorder): void
+    private static function drawPaymentPart(TCPDF $pdf, TCPDF $probe, EsrBill $bill, string $crossAsset, float $outerBorder): void
     {
         $infoWidth = EsrLayout::paymentInfoWidth($outerBorder);
         $x = EsrLayout::RECEIPT_WIDTH + EsrLayout::MARGIN;
         $y = EsrLayout::TOP;
 
+        // The size the information blocks fit at sets the whole part: chapter 3.4 wants the
+        // "Amount" headings the same size as the "Details" ones.
+        [$valueSize, $plan] = self::fitInfoBlocks($probe, EsrInfoBlocks::payment($bill), $infoWidth, EsrLayout::PAYMENT_INFO_HEIGHT, EsrLayout::paymentFontSizes());
+        $labelSize = $valueSize - 2;
+
         // - Titel
         $y += EsrLayout::MARGIN;
         $pdf->setFont('helvetica', 'B', EsrLayout::FONT_SIZE_TITLE);
         $pdf->drawText('Zahlteil', $x, $y, EsrLayout::PAYMENT_WIDTH, EsrLayout::LABEL_HEIGHT);
-        $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_PAYMENT);
+        $pdf->setFont('helvetica', '', $valueSize);
 
         // - QR Code; quality -> L M Q H : low medium quartile high error correction
         $y += EsrLayout::TITLE_HEIGHT + EsrLayout::MARGIN;
@@ -148,7 +157,7 @@ abstract class EsrBillRenderer
 
         // - Betrag
         $y += EsrLayout::QR_SIZE + EsrLayout::MARGIN;
-        $pdf->setFont('helvetica', 'B', EsrLayout::FONT_SIZE_PAYMENT_LABEL);
+        $pdf->setFont('helvetica', 'B', $labelSize);
         $pdf->drawText('Währung', $x, $y, EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
         $pdf->drawText(
             'Betrag',
@@ -157,11 +166,11 @@ abstract class EsrBillRenderer
             EsrLayout::AMOUNT_COLUMN_WIDTH,
             EsrLayout::LABEL_HEIGHT,
         );
-        $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_PAYMENT);
-        $pdf->drawText('CHF', $x, $y + self::amountAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+        $pdf->setFont('helvetica', '', $valueSize);
+        $pdf->drawText('CHF', $x, $y + self::amountAdvance($valueSize), EsrLayout::CURRENCY_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
 
         if ($bill->hasAmount()) {
-            $pdf->drawText($bill->amountPrinted, EsrLayout::PAYMENT_AMOUNT_X, $y + self::amountAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
+            $pdf->drawText($bill->amountPrinted, EsrLayout::PAYMENT_AMOUNT_X, $y + self::amountAdvance($valueSize), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
         } else {
             // 40 x 15 mm, right-aligned on the QR column and starting beside "CHF"
             $pdf->drawCornerRect(
@@ -174,64 +183,198 @@ abstract class EsrBillRenderer
 
         // - Angaben - the information column starts back at the top of the part
         $y = EsrLayout::TOP + EsrLayout::MARGIN;
-        $blockHeight = self::drawInfoBlocks(
-            $pdf,
-            EsrInfoBlocks::payment($bill),
-            EsrLayout::PAYMENT_INFO_X,
-            $y,
-            $infoWidth,
-            EsrLayout::FONT_SIZE_PAYMENT_HEADING,
-            EsrLayout::FONT_SIZE_PAYMENT,
-        );
+        $blockHeight = self::drawInfoBlocks($pdf, $plan, EsrLayout::PAYMENT_INFO_X, $y, $infoWidth, $valueSize);
 
         // no payer -> fill-in box, placed below the blocks just drawn
         if (!$bill->sender->hasName()) {
-            $pdf->drawCornerRect(EsrLayout::PAYMENT_INFO_X, $y + $blockHeight + self::fieldAdvance(EsrLayout::FONT_SIZE_PAYMENT), EsrLayout::PAYMENT_PAYER_BOX_WIDTH, EsrLayout::PAYMENT_PAYER_BOX_HEIGHT);
+            $pdf->drawCornerRect(EsrLayout::PAYMENT_INFO_X, $y + $blockHeight + self::fieldAdvance($valueSize), EsrLayout::PAYMENT_PAYER_BOX_WIDTH, EsrLayout::PAYMENT_PAYER_BOX_HEIGHT);
         }
     }
 
     /**
-     * Place the information blocks line by line and report the height they consumed.
+     * Decide the size and the lines of the information blocks so that they fit the height
+     * reserved for them.
+     *
+     * The order follows the Implementation Guidelines: first the largest size that fits
+     * (chapter 3.4). At the smallest size, the additional information gives up lines from
+     * the end and is marked "..." (3.5.4); if that is not enough, the names are held to two
+     * lines and every other value to one (3.5.4 / 3.6.2 allow the names to be truncated),
+     * again marked "...". What still does not fit is drawn as it is - that takes values
+     * longer than the standard permits.
+     *
+     * @param list<EsrInfoBlock>    $blocks
+     * @param non-empty-list<float> $sizes  value sizes to try, largest first
+     *
+     * @return array{0: float, 1: list<array{heading: list<string>, lines: list<string>}>}
+     */
+    private static function fitInfoBlocks(TCPDF $probe, array $blocks, float $width, float $reserved, array $sizes): array
+    {
+        foreach ($sizes as $size) {
+            [$plan] = self::planInfoBlocks($probe, $blocks, $width, $size, false, null);
+
+            if (self::planHeight($plan, $size) <= $reserved) {
+                return [$size, $plan];
+            }
+        }
+
+        $size = $sizes[\count($sizes) - 1];
+
+        foreach ([false, true] as $capped) {
+            [$plan, $messageCount] = self::planInfoBlocks($probe, $blocks, $width, $size, $capped, null);
+
+            if (self::planHeight($plan, $size) <= $reserved) {
+                return [$size, $plan];
+            }
+
+            // the additional information gives up one line at a time, keeping at least one
+            for ($messageLines = $messageCount - 1; $messageLines >= 1; --$messageLines) {
+                [$plan] = self::planInfoBlocks($probe, $blocks, $width, $size, $capped, $messageLines);
+
+                if (self::planHeight($plan, $size) <= $reserved) {
+                    return [$size, $plan];
+                }
+            }
+        }
+
+        return [$size, $plan];
+    }
+
+    /**
+     * Break the blocks into printed lines at one size.
+     *
+     * @param list<EsrInfoBlock> $blocks
+     * @param bool               $capped       hold names to two lines and other values to one
+     * @param positive-int|null  $messageLines lines left to the additional information, null for all it needs
+     *
+     * @return array{0: list<array{heading: list<string>, lines: list<string>}>, 1: int} the plan, and the lines the additional information takes in it
+     */
+    private static function planInfoBlocks(TCPDF $probe, array $blocks, float $width, float $size, bool $capped, ?int $messageLines): array
+    {
+        $plan = [];
+        $messageCount = 0;
+
+        foreach ($blocks as $block) {
+            $probe->setFont('helvetica', 'B', $size - 2);
+            $heading = self::wrap($probe, $block->heading, $width);
+
+            $probe->setFont('helvetica', '', $size);
+            $lines = [];
+
+            foreach ($block->lines as $index => $text) {
+                $wrapped = self::wrap($probe, $text, $width);
+
+                if ($block->message) {
+                    if (null !== $messageLines) {
+                        $wrapped = self::shorten($probe, $wrapped, $messageLines, $width);
+                    }
+
+                    $messageCount += \count($wrapped);
+                } elseif ($capped) {
+                    $wrapped = self::shorten($probe, $wrapped, $index === $block->nameLine ? 2 : 1, $width);
+                }
+
+                $lines = [...$lines, ...$wrapped];
+            }
+
+            $plan[] = ['heading' => $heading, 'lines' => $lines];
+        }
+
+        return [$plan, $messageCount];
+    }
+
+    /**
+     * The height a plan takes at a value size, down to the advance below its last line.
+     *
+     * @param list<array{heading: list<string>, lines: list<string>}> $plan
+     */
+    private static function planHeight(array $plan, float $valueSize): float
+    {
+        $height = 0.0;
+
+        foreach ($plan as $index => $block) {
+            if ($index > 0) {
+                $height += self::blockGap($valueSize);
+            }
+
+            $height += \count($block['heading']) * self::headingAdvance($valueSize);
+            $height += \count($block['lines']) * self::lineAdvance($valueSize);
+        }
+
+        return $height;
+    }
+
+    /**
+     * Place the planned information blocks line by line and report the height they consumed.
      *
      * Drawn rather than handed to the HTML renderer: that is what allows the heading to be
      * bold, as chapter 3.4 requires, and the advances to be exactly what the Style Guide's
-     * reference layout uses. Lines too wide for the column are broken here, so the height
-     * accounts for them.
+     * reference layout uses.
      *
-     * @param list<EsrInfoBlock> $blocks
+     * @param list<array{heading: list<string>, lines: list<string>}> $plan
      */
-    private static function drawInfoBlocks(
-        TCPDF $pdf,
-        array $blocks,
-        float $x,
-        float $top,
-        float $width,
-        float $headingSize,
-        float $valueSize,
-    ): float {
+    private static function drawInfoBlocks(TCPDF $pdf, array $plan, float $x, float $top, float $width, float $valueSize): float
+    {
         $y = $top;
 
-        foreach ($blocks as $index => $block) {
+        foreach ($plan as $index => $block) {
             if ($index > 0) {
-                $y += EsrLayout::BLOCK_GAP_RATIO * $valueSize * EsrLayout::PT_TO_MM;
+                $y += self::blockGap($valueSize);
             }
 
-            $pdf->setFont('helvetica', 'B', $headingSize);
-            foreach (self::wrap($pdf, $block->heading, $width) as $line) {
+            $pdf->setFont('helvetica', 'B', $valueSize - 2);
+            foreach ($block['heading'] as $line) {
                 $pdf->drawText($line, $x, $y, $width, EsrLayout::LABEL_HEIGHT);
                 $y += self::headingAdvance($valueSize);
             }
 
             $pdf->setFont('helvetica', '', $valueSize);
-            foreach ($block->lines as $text) {
-                foreach (self::wrap($pdf, $text, $width) as $line) {
-                    $pdf->drawText($line, $x, $y, $width, EsrLayout::LABEL_HEIGHT);
-                    $y += EsrLayout::LINE_ADVANCE_RATIO * $valueSize * EsrLayout::PT_TO_MM;
-                }
+            foreach ($block['lines'] as $line) {
+                $pdf->drawText($line, $x, $y, $width, EsrLayout::LABEL_HEIGHT);
+                $y += self::lineAdvance($valueSize);
             }
         }
 
         return $y - $top;
+    }
+
+    /**
+     * Keep at most $max of the broken lines; if any are dropped, the last one kept ends in
+     * "..." and still fits the column.
+     *
+     * @param list<string> $lines
+     * @param positive-int $max
+     *
+     * @return list<string>
+     */
+    private static function shorten(TCPDF $probe, array $lines, int $max, float $width): array
+    {
+        if (\count($lines) <= $max) {
+            return $lines;
+        }
+
+        $last = rtrim($lines[$max - 1]);
+
+        while ('' !== $last && $probe->measureTextWidth($last.self::ELLIPSIS) > $width) {
+            $last = rtrim(mb_substr($last, 0, -1));
+        }
+
+        return [...\array_slice($lines, 0, $max - 1), $last.self::ELLIPSIS];
+    }
+
+    /**
+     * Step from the last value of a block to the next heading.
+     */
+    private static function blockGap(float $valueSize): float
+    {
+        return EsrLayout::BLOCK_GAP_RATIO * $valueSize * EsrLayout::PT_TO_MM;
+    }
+
+    /**
+     * Step from one value line to the next.
+     */
+    private static function lineAdvance(float $valueSize): float
+    {
+        return EsrLayout::LINE_ADVANCE_RATIO * $valueSize * EsrLayout::PT_TO_MM;
     }
 
     /**
@@ -250,7 +393,7 @@ abstract class EsrBillRenderer
      */
     private static function amountAdvance(float $valueSize): float
     {
-        return EsrLayout::LINE_ADVANCE_RATIO * $valueSize * EsrLayout::PT_TO_MM;
+        return self::lineAdvance($valueSize);
     }
 
     /**

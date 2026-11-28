@@ -322,8 +322,25 @@ abstract class EsrLayout
      *
      * Both figures are asserted by `EsrRenderingTest`. The vertical advances follow from
      * this size through the ratios above, so changing it rescales the blocks.
+     *
+     * It is the size the payment part starts at: values too long for it make the renderer
+     * step down to {@see FONT_SIZE_PAYMENT_MIN}, see {@see paymentFontSizes()}.
      */
     public const FONT_SIZE_PAYMENT = 10.0;
+
+    /**
+     * The smallest value size of the payment part.
+     *
+     * Chapter 3.4 sets the floor at 6 pt for headings and values alike, and wants headings
+     * 2 pt below their values - so the values cannot go below 8 pt without their headings
+     * going below 6.
+     */
+    public const FONT_SIZE_PAYMENT_MIN = 8.0;
+
+    /**
+     * How finely the payment part steps down from {@see FONT_SIZE_PAYMENT}.
+     */
+    public const FONT_SIZE_PAYMENT_STEP = 0.5;
 
     /**
      * Body text of the receipt.
@@ -343,13 +360,30 @@ abstract class EsrLayout
     /**
      * Headings inside the printed information blocks, likewise 2 pt below their values.
      *
-     * Stated separately from the label sizes above: they happen to match today, but they
-     * are set in HTML rather than selected on the document, and nothing ties the two
-     * together.
+     * Chapter 3.4 requires the "Amount" and "Details" headings to be the same size, so
+     * these always equal the label sizes above - including when the payment part is set
+     * smaller than {@see FONT_SIZE_PAYMENT}.
      */
     public const FONT_SIZE_PAYMENT_HEADING = self::FONT_SIZE_PAYMENT - 2;
 
     public const FONT_SIZE_RECEIPT_HEADING = self::FONT_SIZE_RECEIPT - 2;
+
+    /**
+     * The value sizes the payment part may be set in, largest first: from
+     * {@see FONT_SIZE_PAYMENT} down to {@see FONT_SIZE_PAYMENT_MIN}.
+     *
+     * @return non-empty-list<float>
+     */
+    public static function paymentFontSizes(): array
+    {
+        $sizes = [];
+
+        for ($size = self::FONT_SIZE_PAYMENT; $size >= self::FONT_SIZE_PAYMENT_MIN; $size -= self::FONT_SIZE_PAYMENT_STEP) {
+            $sizes[] = $size;
+        }
+
+        return $sizes;
+    }
 
     // endregion
 }

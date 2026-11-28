@@ -18,8 +18,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
-use Override;
+use jonasarts\Bundle\TCPDFBundle\Tests\Support\MeasuringTCPDF;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -31,8 +30,8 @@ use PHPUnit\Framework\TestCase;
  * line may be wider than its column, and the broken lines must still carry every
  * character of the value, in order.
  *
- * What this does not cover is the height the extra lines take - see the reserved-height
- * test in EsrRenderingTest.
+ * The values here are long but fit once broken, so nothing is shortened; what happens
+ * when they do not fit - smaller type, then "..." - is EsrFitTest's subject.
  */
 final class EsrLineBreakTest extends TestCase
 {
@@ -97,32 +96,9 @@ final class EsrLineBreakTest extends TestCase
         yield 'mixed' => [static fn (int $length): string => rtrim(substr('Rechnung '.str_repeat('W', 60).' vom 15.11.2026 '.str_repeat('Objekt ', 10), 0, $length))];
     }
 
-    /**
-     * @return TCPDF&object{lines: list<array{text: string, x: float, width: float, measured: float}>}
-     */
-    private function render(string $subject, string $name): TCPDF
+    private function render(string $subject, string $name): MeasuringTCPDF
     {
-        $pdf = new class extends TCPDF {
-            /** @var list<array{text: string, x: float, width: float, measured: float}> */
-            public array $lines = [];
-
-            #[Override]
-            public function drawText(string $text, float $x, float $y, float $width = 0, float $height = 0, string $align = 'L'): void
-            {
-                // measured here, in the font the renderer selected for this line
-                $this->lines[] = ['text' => $text, 'x' => $x, 'width' => $width, 'measured' => $this->measureTextWidth($text)];
-            }
-
-            #[Override]
-            public function drawQrCode(string $data, float $x, float $y, float $size = 46.0, string $errorCorrection = 'M'): void
-            {
-            }
-
-            #[Override]
-            public function drawImage(string $file, float $x, float $y, float $width, ?float $height = null): void
-            {
-            }
-        };
+        $pdf = new MeasuringTCPDF();
         $pdf->addPage();
 
         PDFHelper::addEsrPayment(
@@ -144,10 +120,8 @@ final class EsrLineBreakTest extends TestCase
 
     /**
      * Every line of the two information columns fits the width it was drawn into.
-     *
-     * @param TCPDF&object{lines: list<array{text: string, x: float, width: float, measured: float}>} $pdf
      */
-    private function assertLinesFitTheirColumn(TCPDF $pdf, string $case): void
+    private function assertLinesFitTheirColumn(MeasuringTCPDF $pdf, string $case): void
     {
         $checked = 0;
 
@@ -170,11 +144,9 @@ final class EsrLineBreakTest extends TestCase
     /**
      * The lines drawn in a column strictly between two marker lines.
      *
-     * @param TCPDF&object{lines: list<array{text: string, x: float, width: float, measured: float}>} $pdf
-     *
      * @return list<string>
      */
-    private function linesBetween(TCPDF $pdf, string $from, string $to, float $column = EsrLayout::PAYMENT_INFO_X): array
+    private function linesBetween(MeasuringTCPDF $pdf, string $from, string $to, float $column = EsrLayout::PAYMENT_INFO_X): array
     {
         $lines = [];
         $inside = false;
