@@ -98,6 +98,11 @@ The positional API (`PDFHelper::addQrCodeEsr()`, and the service-level
 `TCPDF::addQrCodeEsrFooter()` / `addQrCodeEsrPage()` with their page-break handling) is
 unchanged, including its own country-code check, which only looks at the length.
 
+Every entry point builds and checks the whole bill - mode, country codes, amount and the
+two image assets - before it starts a page or draws anything. A rejected bill throws an
+`InvalidArgumentException` and leaves the document exactly as it was: the page variants
+add no page, the footers do not break to one.
+
 Typed DTO API, the direct path — `Address` validates the country code, so nothing is
 re-checked downstream:
 

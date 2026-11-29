@@ -145,6 +145,69 @@ final class EsrEntryPointsTest extends TestCase
         }
     }
 
+    /**
+     * A bill the document methods reject leaves the document exactly as it was: no page
+     * started, nothing drawn - whatever the reason, and whether the method starts a page
+     * of its own (the page variants) or may break to one (the footers, on a page the bill
+     * does not fit).
+     *
+     * The typed variants get mode, country codes and amount checked by their value
+     * objects already; what is left to reject there is a missing asset.
+     */
+    public function testARejectedBillLeavesTheDocumentAsItWas(): void
+    {
+        $positionalRejections = [
+            'invalid mode' => ['mode' => 'X'],
+            'recipient country code too long' => ['recipientCountryCode' => 'CHE'],
+            'sender country code too short' => ['senderCountryCode' => 'C'],
+            'negative amount' => ['amount' => -1],
+            'missing scissors asset' => ['asset_schere' => '/nowhere/schere.png'],
+            'missing cross asset' => ['asset_kreuz' => '/nowhere/ch-kreuz.png'],
+        ];
+        $typedRejections = [
+            'missing scissors asset' => ['assetSchere' => '/nowhere/schere.png'],
+            'missing cross asset' => ['assetKreuz' => '/nowhere/ch-kreuz.png'],
+        ];
+
+        $recipient = Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
+        $payer = Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH');
+        $payment = static fn (array $override): EsrPayment => new EsrPayment(...[
+            'mode' => EsrMode::MODE_S,
+            'qrIban' => 'CH4431999123000889012',
+            'iban' => 'CH5800791123000889012',
+            'amount' => 199700,
+            'reference' => '210000000003139471430009017',
+            ...$override,
+        ]);
+
+        $cases = [];
+        foreach ($positionalRejections as $reason => $override) {
+            $cases['addQrCodeEsrFooter(), '.$reason] = fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrFooter(...[...$this->arguments(), ...$override]);
+            $cases['addQrCodeEsrPage(), '.$reason] = fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrPage(...[...$this->arguments(), ...$override]);
+        }
+
+        foreach ($typedRejections as $reason => $override) {
+            $cases['addEsrPaymentFooter(), '.$reason] = static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentFooter($payment($override), $recipient, $payer);
+            $cases['addEsrPaymentPage(), '.$reason] = static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentPage($payment($override), $recipient, $payer);
+        }
+
+        foreach ($cases as $case => $call) {
+            // A6 landscape: the bill does not fit, so the footers would break to a new page
+            $pdf = new TracingTCPDF('L', 'mm', 'A6');
+            $pdf->addPage();
+            $pdf->startTrace();
+
+            try {
+                $call($pdf);
+                $this->fail($case.' was accepted');
+            } catch (InvalidArgumentException) {
+            }
+
+            $this->assertSame(1, $pdf->getNumPages(), $case.': started a page before rejecting');
+            $this->assertSame([], $pdf->trace, $case.': drew before rejecting');
+        }
+    }
+
     public function testInvalidModeIsRejected(): void
     {
         $this->expectException(InvalidArgumentException::class);

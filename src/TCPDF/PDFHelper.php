@@ -144,7 +144,8 @@ abstract class PDFHelper
     /**
      * Render a Swiss QR-bill (ESR) payment part + receipt at the bottom of the page.
      *
-     * @throws InvalidArgumentException if $mode is not "S"/"K" or country codes are not ISO-3166 alpha-2
+     * @throws InvalidArgumentException if $mode is not "S"/"K", a country code is not ISO-3166
+     *                                  alpha-2, the amount is out of range or an asset is missing
      */
     public static function addQrCodeEsr(
         TCPDF $pdf,
@@ -173,6 +174,74 @@ abstract class PDFHelper
         ?string $asset_schere = null,
         ?string $asset_kreuz = null,
     ): void {
+        EsrBillRenderer::render($pdf, ...self::prepareQrCodeEsr(
+            $mode,
+            $recipientName,
+            $recipientAddress1,
+            $recipientAddress2,
+            $recipientStreet,
+            $recipientBuildingNumber,
+            $recipientPostalCode,
+            $recipientCity,
+            $recipientCountryCode,
+            $senderName,
+            $senderAddress1,
+            $senderAddress2,
+            $senderStreet,
+            $senderBuildingNumber,
+            $senderPostalCode,
+            $senderCity,
+            $senderCountryCode,
+            $qr_iban,
+            $iban,
+            $amount,
+            $reference,
+            $subject,
+            $asset_schere,
+            $asset_kreuz,
+        ));
+    }
+
+    /**
+     * Build and check the bill {@see addQrCodeEsr()} draws, and resolve its assets - without
+     * drawing anything.
+     *
+     * Everything that can reject the bill happens here, so a caller that starts a page for it
+     * can do so afterwards and leave the document untouched when the bill is rejected.
+     *
+     * @internal
+     *
+     * @return array{bill: EsrBill, scissorsAsset: string, crossAsset: string}
+     *
+     * @throws InvalidArgumentException if $mode is not "S"/"K", a country code is not ISO-3166
+     *                                  alpha-2, the amount is out of range or an asset is missing
+     */
+    public static function prepareQrCodeEsr(
+        EsrMode|string $mode,
+        string $recipientName,
+        ?string $recipientAddress1,
+        ?string $recipientAddress2,
+        ?string $recipientStreet,
+        ?string $recipientBuildingNumber,
+        ?string $recipientPostalCode,
+        ?string $recipientCity,
+        string $recipientCountryCode,
+        string $senderName,
+        ?string $senderAddress1,
+        ?string $senderAddress2,
+        ?string $senderStreet,
+        ?string $senderBuildingNumber,
+        ?string $senderPostalCode,
+        ?string $senderCity,
+        string $senderCountryCode,
+        string $qr_iban,
+        string $iban,
+        ?int $amount,
+        ?string $reference,
+        ?string $subject,
+        ?string $asset_schere = null,
+        ?string $asset_kreuz = null,
+    ): array {
         $mode = self::resolveMode($mode);
 
         self::assertCountryCode($recipientCountryCode, 'recipient');
@@ -207,7 +276,7 @@ abstract class PDFHelper
             $subject,
         );
 
-        self::renderBill($pdf, $bill, $asset_schere, $asset_kreuz);
+        return self::prepared($bill, $asset_schere, $asset_kreuz);
     }
 
     /**
@@ -220,6 +289,21 @@ abstract class PDFHelper
      */
     public static function addEsrPayment(TCPDF $pdf, EsrPayment $payment, Address $recipient, Address $sender): void
     {
+        EsrBillRenderer::render($pdf, ...self::prepareEsrPayment($payment, $recipient, $sender));
+    }
+
+    /**
+     * Build the bill {@see addEsrPayment()} draws and resolve its assets - without drawing
+     * anything. See {@see prepareQrCodeEsr()}.
+     *
+     * @internal
+     *
+     * @return array{bill: EsrBill, scissorsAsset: string, crossAsset: string}
+     *
+     * @throws InvalidArgumentException if a bundled asset cannot be resolved
+     */
+    public static function prepareEsrPayment(EsrPayment $payment, Address $recipient, Address $sender): array
+    {
         $bill = EsrBill::create(
             $payment->mode,
             EsrParty::fromAddress($recipient),
@@ -231,22 +315,24 @@ abstract class PDFHelper
             $payment->subject,
         );
 
-        self::renderBill($pdf, $bill, $payment->assetSchere, $payment->assetKreuz);
+        return self::prepared($bill, $payment->assetSchere, $payment->assetKreuz);
     }
 
     /**
-     * Resolve the bundled assets and hand the bill to the renderer.
+     * The bill with its assets resolved, keyed like {@see EsrBillRenderer::render()}'s
+     * parameters.
+     *
+     * @return array{bill: EsrBill, scissorsAsset: string, crossAsset: string}
      *
      * @throws InvalidArgumentException if an asset cannot be resolved
      */
-    private static function renderBill(TCPDF $pdf, EsrBill $bill, ?string $assetSchere, ?string $assetKreuz): void
+    private static function prepared(EsrBill $bill, ?string $assetSchere, ?string $assetKreuz): array
     {
-        EsrBillRenderer::render(
-            $pdf,
-            $bill,
-            self::resolveAsset($assetSchere, 'schere.png'),
-            self::resolveAsset($assetKreuz, 'ch-kreuz.png'),
-        );
+        return [
+            'bill' => $bill,
+            'scissorsAsset' => self::resolveAsset($assetSchere, 'schere.png'),
+            'crossAsset' => self::resolveAsset($assetKreuz, 'ch-kreuz.png'),
+        ];
     }
 
     /**

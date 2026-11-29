@@ -19,8 +19,8 @@ use InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrBillRenderer;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
 use Override;
 use ReflectionClass;
 use ReflectionFunction;
@@ -725,19 +725,9 @@ class TCPDF extends BaseTcpdf
         ?string $asset_kreuz = null,
         bool $use_optional_page_break = true,
     ): void {
-        // before the optional page break, so a rejected amount leaves the document as it
-        // was (mode and country codes are still checked after it, by PDFHelper)
-        QrPayload::assertAmount($amount);
-
-        if ($use_optional_page_break) {
-            // the bill occupies the bottom 105 mm of the page, plus a little clearance
-            if ($this->getPageHeight() < EsrLayout::PART_HEIGHT + 5) {
-                $this->addPage();
-            }
-        }
-
-        PDFHelper::addQrCodeEsr(
-            $this,
+        // the whole bill is built and checked first, so a rejected one leaves the document
+        // as it was - no page break, nothing drawn
+        $prepared = PDFHelper::prepareQrCodeEsr(
             $mode,
             $recipientName,
             $recipientAddress1,
@@ -761,8 +751,14 @@ class TCPDF extends BaseTcpdf
             $reference,
             $subject,
             $asset_schere,
-            $asset_kreuz
+            $asset_kreuz,
         );
+
+        if ($use_optional_page_break) {
+            $this->breakPageForEsrBill();
+        }
+
+        EsrBillRenderer::render($this, ...$prepared);
     }
 
     /**
@@ -794,13 +790,8 @@ class TCPDF extends BaseTcpdf
         ?string $asset_schere = null,
         ?string $asset_kreuz = null,
     ): void {
-        // before the page is started, so a rejected amount leaves the document as it was
-        // (mode and country codes are still checked after it, by PDFHelper)
-        QrPayload::assertAmount($amount);
-
-        $this->addPage();
-
-        $this->addQrCodeEsrFooter(
+        // the whole bill is built and checked first, so a rejected one starts no page
+        $prepared = PDFHelper::prepareQrCodeEsr(
             $mode,
             $recipientName,
             $recipientAddress1,
@@ -825,8 +816,11 @@ class TCPDF extends BaseTcpdf
             $subject,
             $asset_schere,
             $asset_kreuz,
-            false,
         );
+
+        $this->addPage();
+
+        EsrBillRenderer::render($this, ...$prepared);
     }
 
     /**
@@ -837,14 +831,14 @@ class TCPDF extends BaseTcpdf
      */
     public function addEsrPaymentFooter(EsrPayment $payment, Address $recipient, Address $sender, bool $use_optional_page_break = true): void
     {
+        // built and checked first, so a rejected bill leaves the document as it was
+        $prepared = PDFHelper::prepareEsrPayment($payment, $recipient, $sender);
+
         if ($use_optional_page_break) {
-            // the bill occupies the bottom 105 mm of the page, plus a little clearance
-            if ($this->getPageHeight() < EsrLayout::PART_HEIGHT + 5) {
-                $this->addPage();
-            }
+            $this->breakPageForEsrBill();
         }
 
-        PDFHelper::addEsrPayment($this, $payment, $recipient, $sender);
+        EsrBillRenderer::render($this, ...$prepared);
     }
 
     /**
@@ -852,8 +846,22 @@ class TCPDF extends BaseTcpdf
      */
     public function addEsrPaymentPage(EsrPayment $payment, Address $recipient, Address $sender): void
     {
+        // built and checked first, so a rejected bill starts no page
+        $prepared = PDFHelper::prepareEsrPayment($payment, $recipient, $sender);
+
         $this->addPage();
 
-        $this->addEsrPaymentFooter($payment, $recipient, $sender, false);
+        EsrBillRenderer::render($this, ...$prepared);
+    }
+
+    /**
+     * Start a new page when the QR-bill does not fit the current one: it occupies the
+     * bottom 105 mm, plus a little clearance.
+     */
+    private function breakPageForEsrBill(): void
+    {
+        if ($this->getPageHeight() < EsrLayout::PART_HEIGHT + 5) {
+            $this->addPage();
+        }
     }
 }

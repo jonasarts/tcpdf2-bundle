@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- A QR-bill rejected by `TCPDF::addQrCodeEsrPage()` / `addEsrPaymentPage()` left an empty
+  page behind, and one rejected by `addQrCodeEsrFooter()` / `addEsrPaymentFooter()` on a
+  page it did not fit left the page break behind: the page was started before the bill was
+  checked. This affected an invalid mode, a country code of the wrong length and a missing
+  image asset (`asset_schere` / `asset_kreuz`). The four methods now build and check the
+  whole bill first; a rejected one leaves the document exactly as it was.
+
 ## [8.5.0] - 2026-11-29
 
 ### Added
