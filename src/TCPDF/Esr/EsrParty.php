@@ -113,7 +113,8 @@ final readonly class EsrParty
      */
     public function hasName(): bool
     {
-        return '' !== $this->name && '0' !== $this->name;
+        // only an empty name is "no name": "0" is encoded, so it is printed too
+        return '' !== $this->name;
     }
 
     /**
@@ -153,7 +154,7 @@ final readonly class EsrParty
 
         return array_values(array_filter(
             [$this->addressLine1, $this->addressLine2],
-            static fn (string $line): bool => '' !== $line && '0' !== $line,
+            static fn (string $line): bool => '' !== $line,
         ));
     }
 

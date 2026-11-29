@@ -118,7 +118,7 @@ $payment = new EsrPayment(
     mode: EsrMode::MODE_S,
     qrIban: 'CH44 3199 9123 0008 8901 2',
     iban: 'CH58 0079 1123 0008 8901 2',
-    amount: 199700,            // centimes -> 1997.00 CHF
+    amount: 199700,            // centimes -> printed "1 997.00", encoded "1997.00"
     reference: '210000000003139471430009017',
     subject: 'Invoice 2026-0001',
 );
@@ -161,7 +161,9 @@ Party names are trimmed; a payer whose name is empty (or only whitespace) turns 
 amount and address areas into corner-marked fields to be filled in by hand.
 
 Amounts are in centimes. `null` or `0` means no amount: the bill is printed with the
-corner-marked amount field. An amount below zero or above 999 999 999.99 CHF
+corner-marked amount field. A printed amount carries a blank as the thousands separator
+("1 590.00", as the Implementation Guidelines prescribe); the QR code carries it without
+("1590.00"). An amount below zero or above 999 999 999.99 CHF
 (`QrPayload::MAX_AMOUNT`, 99 999 999 999 centimes) is rejected with an
 `InvalidArgumentException` by every entry point, before anything is drawn or a page is
 started - the QR-bill carries nothing outside that range.

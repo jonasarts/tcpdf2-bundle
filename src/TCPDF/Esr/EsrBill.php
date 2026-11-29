@@ -85,7 +85,7 @@ final readonly class EsrBill
             $referenceType,
             mb_strimwidth(trim($subject ?? ''), 0, self::MAX_SUBJECT, self::ELLIPSIS, 'UTF-8'),
             $amount,
-            $amount ? sprintf('%0.2f', $amount / 100) : '0.00',
+            self::printedAmount($amount),
         );
     }
 
@@ -97,9 +97,13 @@ final readonly class EsrBill
         return $this->referenceType->hasReference();
     }
 
+    /**
+     * Whether additional information is printed. Only an empty one is left out: "0" is
+     * encoded, so it is printed too.
+     */
     public function hasSubject(): bool
     {
-        return '' !== $this->subject && '0' !== $this->subject;
+        return '' !== $this->subject;
     }
 
     /**
@@ -124,5 +128,21 @@ final readonly class EsrBill
             $this->reference,
             $this->subject,
         );
+    }
+
+    /**
+     * The amount as printed: a blank as the thousands separator, a full stop as the decimal
+     * separator, two decimals - "1 590.00" (Implementation Guidelines 2.3, 3.5.3).
+     *
+     * Computed in whole centimes rather than through a float, so no amount the range allows
+     * is rounded. An open bill prints no amount; "0.00" stands in for it.
+     */
+    private static function printedAmount(?int $amount): string
+    {
+        if (null === $amount || $amount <= 0) {
+            return '0.00';
+        }
+
+        return number_format(intdiv($amount, 100), 0, '.', ' ').sprintf('.%02d', $amount % 100);
     }
 }

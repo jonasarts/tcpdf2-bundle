@@ -344,7 +344,8 @@ final class EsrEntryPointsTest extends TestCase
         $party = new EsrParty(name: 'Robert Schneider AG', street: 'Rue du Lac', buildingNumber: '1268', postalCode: '2501', city: 'Biel', countryCode: 'CH');
         $bill = EsrBill::create(EsrMode::MODE_S, $party, $party, 'CH4431999123000889012', 'CH5800791123000889012', 99_999_999_999, '210000000003139471430009017', '');
 
-        $this->assertSame('999999999.99', $bill->amountPrinted);
+        // printed with the thousands separator, encoded without (see EsrBillTest)
+        $this->assertSame('999 999 999.99', $bill->amountPrinted);
         $this->assertSame('999999999.99', explode("\n", $bill->qrPayload())[18]);
     }
 

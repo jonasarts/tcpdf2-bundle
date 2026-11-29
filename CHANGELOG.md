@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- QR-bill: the printed amount carries a blank as the thousands separator - "1 997.00",
+  not "1997.00" - as the Implementation Guidelines 2.3 (3.5.3) prescribe, in the receipt
+  and the payment part. The QR code is unchanged ("1997.00"). It is computed in whole
+  centimes, so even 999 999 999.99 prints exactly.
+- QR-bill: "0" as the payer's name, the additional information or an address line
+  (mode K) was encoded into the QR code but treated as empty when printing - a payer
+  named "0" got the blank "Zahlbar durch (Name/Adresse)" field. Only an empty value
+  counts as absent now, so the printed bill matches its code. A reference of "0" still
+  means no reference; it is neither printed nor encoded.
+
 - A QR-bill rejected by `TCPDF::addQrCodeEsrPage()` / `addEsrPaymentPage()` left an empty
   page behind, and one rejected by `addQrCodeEsrFooter()` / `addEsrPaymentFooter()` on a
   page it did not fit left the page break behind: the page was started before the bill was

@@ -17,6 +17,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
+use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\MeasuringTCPDF;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -119,7 +120,8 @@ final class EsrFitTest extends TestCase
     public function testNoTextIsWiderThanItsBox(): void
     {
         for ($border = EsrLayout::OUTER_BORDER_MIN; $border <= EsrLayout::OUTER_BORDER_MAX; $border += 0.5) {
-            foreach ([199700, null] as $amount) {
+            // the largest amount is the widest text of the amount columns
+            foreach ([199700, QrPayload::MAX_AMOUNT, null] as $amount) {
                 $pdf = new MeasuringTCPDF();
                 $pdf->setEsrOuterBorder($border);
                 $pdf->addPage();
