@@ -85,9 +85,9 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
 
 The QR-bill renderer resolves `src/Resources/assets/images/schere.png` and
 `ch-kreuz.png`. **These binary assets must be committed** so they ship in the
-dist (they are *not* `export-ignore`d). If a checkout lacks them, the CI creates
-empty placeholders so the asset resolver does not throw (the tests never render
-them).
+dist (they are *not* `export-ignore`d). The CI checks that both are committed
+and non-empty, and fails otherwise - `EsrRenderingTest` embeds them in real
+documents, and a placeholder would only hide a broken dist.
 
 ## Looking at a rendered bill
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- CI (development only): the unit and integration jobs fail when a QR-bill asset
+  (`schere.png`, `ch-kreuz.png`) is missing, empty or not committed, instead of
+  creating an empty placeholder that hid it.
+
 ### Fixed
 
 - QR-bill: the printed amount carries a blank as the thousands separator - "1 997.00",

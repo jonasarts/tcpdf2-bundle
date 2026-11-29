@@ -79,14 +79,21 @@ jobs:
             composer update --prefer-dist --no-progress
           fi
 
-      - name: Ensure QR-bill assets exist
+      - name: QR-bill assets are committed
         run: |
-          # The binary QR-bill assets live in src/Resources/assets/images/. If a
-          # checkout is missing them, create empty placeholders so the asset
-          # resolver does not throw (the tests never render them).
-          mkdir -p src/Resources/assets/images
-          [ -f src/Resources/assets/images/schere.png ] || printf '' > src/Resources/assets/images/schere.png
-          [ -f src/Resources/assets/images/ch-kreuz.png ] || printf '' > src/Resources/assets/images/ch-kreuz.png
+          # The renderer embeds src/Resources/assets/images/schere.png and
+          # ch-kreuz.png (EsrRenderingTest renders real bills), and both ship in
+          # the dist. Fail when one is missing, empty or not committed - never
+          # paper over it with a placeholder.
+          for f in schere.png ch-kreuz.png; do
+            p="src/Resources/assets/images/$f"
+            if ! git ls-files --error-unmatch "$p" >/dev/null 2>&1; then
+              echo "::error file=$p::$p is not committed - the QR-bill renderer needs it and it ships in the dist"; exit 1
+            fi
+            if [ ! -s "$p" ]; then
+              echo "::error file=$p::$p is missing or empty"; exit 1
+            fi
+          done
 
       - name: Unit tests
         run: composer test
@@ -124,11 +131,21 @@ jobs:
             composer update --prefer-dist --no-progress
           fi
 
-      - name: Ensure QR-bill assets exist
+      - name: QR-bill assets are committed
         run: |
-          mkdir -p src/Resources/assets/images
-          [ -f src/Resources/assets/images/schere.png ] || printf '' > src/Resources/assets/images/schere.png
-          [ -f src/Resources/assets/images/ch-kreuz.png ] || printf '' > src/Resources/assets/images/ch-kreuz.png
+          # The renderer embeds src/Resources/assets/images/schere.png and
+          # ch-kreuz.png (EsrRenderingTest renders real bills), and both ship in
+          # the dist. Fail when one is missing, empty or not committed - never
+          # paper over it with a placeholder.
+          for f in schere.png ch-kreuz.png; do
+            p="src/Resources/assets/images/$f"
+            if ! git ls-files --error-unmatch "$p" >/dev/null 2>&1; then
+              echo "::error file=$p::$p is not committed - the QR-bill renderer needs it and it ships in the dist"; exit 1
+            fi
+            if [ ! -s "$p" ]; then
+              echo "::error file=$p::$p is missing or empty"; exit 1
+            fi
+          done
 
       - name: Integration tests
         run: composer test-integration
