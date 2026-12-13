@@ -2,7 +2,9 @@ tcpdf2-bundle
 =============
 
 Simplified access to the TCPDF PHP class for the Symfony framework, with helpers
-for the Swiss QR-bill.
+for the Swiss QR-bill. The QR-bill rules come from the engine-free library
+[jonasarts/swiss-qr-bill](https://github.com/jonasarts/swiss-qr-bill); this bundle
+draws the bill.
 
 Successor to [jonasarts/tcpdf-bundle](https://github.com/jonasarts/tcpdf-bundle),
 which stays on the legacy `tecnickcom/tcpdf` 6.x engine. This bundle is the

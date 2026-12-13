@@ -84,6 +84,10 @@ Swiss QR-bill logic:
   worked; this one actually produces a PDF.
 - `EsrEntryPointsTest` — page-break behaviour of the footer/page variants and the
   validation contracts (mode, country codes, missing assets).
+- `QrBillModeTest` — the strict QR-bill mode: one rejected bill per violation group
+  through every entry point, chosen per call and per document, with nothing drawn and
+  no page started; a valid bill drawn the same in both modes; the deprecation the
+  lenient default raises.
 - `DrawingPrimitivesTest` — the primitives on `TCPDF`, the debug grid, the default fonts
   and the document-level address-box wrappers.
 - `DtoTest` / `EnumTest` / `RectTest` / `PaperFormatTest` — the typed DTO API,
@@ -138,7 +142,9 @@ documents. Both are needed; neither replaces the other.
 
 `TCPDFBundleTest` boots a minimal `tests/TestKernel.php` (FrameworkBundle + this
 bundle) and asserts that the bundle registers and that the `TCPDF` service is
-wired and injectable. The service is promised public, so that is checked against
+wired and injectable. `QrBillModeConfigurationTest` boots
+`tests/QrBillModeTestKernel.php`, which sets `tcpdf.qr_bill.mode` to the kernel's
+environment name, and renders a PDF with a QR-bill through the service in either mode. The service is promised public, so that is checked against
 the real container (`self::$kernel->getContainer()`): `self::getContainer()` is
 the test container, which also exposes private services.
 

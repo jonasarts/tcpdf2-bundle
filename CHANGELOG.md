@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The QR-bill core moved to the engine-free library
+  [`jonasarts/swiss-qr-bill`](https://github.com/jonasarts/swiss-qr-bill) `^1.0`, a new
+  runtime requirement: payload, references, account choice, field limits and print
+  forms are built there, in its lenient mode, which is the behaviour of 8.5.1 bit for
+  bit. The bundle keeps layout and drawing. The public API and the output are
+  unchanged; the 8.5.1 test suite passes unchanged.
+- `EsrBillRenderer` and `EsrInfoBlocks` draw the library's `QrBill` and take its print
+  forms (IBAN and reference in groups, the amount, the currency); they still accept the
+  deprecated `EsrBill`. `Address` checks its country code with the library's
+  `CountryCode` (same rule, same message).
+- The positional `$mode` argument and `EsrPayment::$mode` also take the library's
+  `AddressType`, besides `EsrMode` and the letter.
+
+### Added
+
+- Strict QR-bill mode as an opt-in: the bundle option `tcpdf.qr_bill.mode: strict`
+  (default `lenient`), `TCPDF::setQrBillMode()` / `getQrBillMode()`, and an optional
+  `qrBillMode` argument on `addQrCodeEsrFooter()`, `addQrCodeEsrPage()`,
+  `addEsrPaymentFooter()`, `addEsrPaymentPage()`, `PDFHelper::addQrCodeEsr()` and
+  `PDFHelper::addEsrPayment()`. In strict mode a bill that breaks a rule of the
+  Implementation Guidelines throws the library's `InvalidQrBill` with every violation,
+  before a page is started or anything is drawn; no value is cut or trimmed.
+
+### Deprecated
+
+- The lenient QR-bill mode, still the default: every bill rendered in it raises the
+  library's silenced `E_USER_DEPRECATED`. It is removed in 9.0; switch to strict
+  before, see UPGRADE.md.
+- `Esr\QrPayload`, `Esr\EsrParty`, `Esr\EsrBill`, `Enum\EsrMode`, `Enum\ReferenceType`
+  and `Utils\BankingUtils`: thin wrappers around the library now, removed in 9.0. Use
+  `Payload`, `Party`, `QrBill`, `AddressType`, `ReferenceType`, `QrReference` and
+  `Format` of `jonasarts/swiss-qr-bill`. `BankingUtils::generateESRReferenceNumber()`
+  keeps its six-digit rule and returns 27 zeros for an empty reference, as before.
+
 ## [8.5.1] - 2026-11-29
 
 ### Changed

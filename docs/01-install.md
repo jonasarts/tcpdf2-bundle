@@ -15,6 +15,21 @@ Composer enables the bundle for you in config/bundles.php
 
 You can now use `jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF` class.
 
+## Configuration
+
+The bundle has one option, under the `tcpdf` key:
+
+```yaml
+# config/packages/tcpdf.yaml
+tcpdf:
+    qr_bill:
+        # How strictly the QR-bill entry points check a bill: "strict" or "lenient".
+        # "lenient" (the behaviour up to 8.5) is the default and deprecated; 9.0 removes it.
+        mode: strict
+```
+
+See [Strict and lenient mode](03-layout-helpers.md#strict-and-lenient-mode).
+
 ## That's it
 
 Check out the docs for information on how to use the bundle! [Return to the index.](index.md)

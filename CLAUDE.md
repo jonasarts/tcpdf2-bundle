@@ -24,9 +24,15 @@ accurate, it is the only migration path there is.
 - After editing `composer.json`, run `composer normalize` and
   `composer validate --strict`. `composer normalize` owns field order/format.
 - Keep `require` minimal and correct: `php`, `ext-ctype`, `ext-mbstring`,
-  `tecnickcom/tc-lib-pdf` and the `symfony/*` components used at runtime, at
-  `^7.0 || ^8.0`. `symfony/yaml` stays in `require` (the bundle imports
-  `Resources/config/services.yaml`).
+  `jonasarts/swiss-qr-bill` (`^1.0`), `tecnickcom/tc-lib-pdf` and the `symfony/*`
+  components used at runtime, at `^7.0 || ^8.0`. `symfony/yaml` stays in `require`
+  (the bundle imports `Resources/config/services.yaml`).
+- The QR-bill rules (payload, references, accounts, field limits, print forms) live
+  in `jonasarts/swiss-qr-bill` since 8.6.0. The bundle keeps layout and drawing, and
+  the old classes (`Esr\QrPayload`, `Esr\EsrParty`, `Esr\EsrBill`, `Enum\EsrMode`,
+  `Enum\ReferenceType`, `Utils\BankingUtils`) only as thin `@deprecated` wrappers
+  until 9.0. Never add QR-bill logic here; change the library instead. The lenient
+  mode stays the default until 9.0; strict is opt-in (`tcpdf.qr_bill.mode`).
 - The QR-bill assets (`src/Resources/assets/images/schere.png`, `ch-kreuz.png`)
   must be committed and must NOT be `export-ignore`d — they ship in the dist and
   the asset resolver throws if they are missing.

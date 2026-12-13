@@ -1,5 +1,106 @@
 # Upgrading
 
+## From 8.5 to 8.6: QR-bill core moved to `jonasarts/swiss-qr-bill`; lenient mode deprecated, switch to strict before 9.0
+
+The QR-bill rules - the payload, the QR and Creditor References, the account choice,
+the field limits and the print forms - moved into the engine-free library
+[`jonasarts/swiss-qr-bill`](https://github.com/jonasarts/swiss-qr-bill) (`^1.0`), which
+Composer now installs with the bundle. The bundle keeps the layout and the drawing.
+
+**Nothing breaks.** The public API and the output are those of 8.5.1: the same
+methods and arguments, the same payload bytes, the same printed bill, the same
+exceptions. The bundle's whole 8.5.1 test suite runs unchanged against the library.
+
+### The lenient mode is deprecated
+
+Up to 8.5 the bundle cut over-long values with "..." and checked little but the amount
+range. That behaviour is now the library's **lenient mode**. It stays the default
+until 9.0, but it is **deprecated**: every bill rendered in it raises the library's
+silenced `E_USER_DEPRECATED` ("Since jonasarts/swiss-qr-bill 1.0: Mode::LENIENT is
+deprecated ..."), which Symfony's deprecation log and PHPUnit report and which changes
+nothing else. 9.0 removes the lenient mode; switch to the strict mode before.
+
+The **strict mode** checks the bill against the Swiss Implementation Guidelines
+QR-bill and changes no value. A bill that breaks a rule throws
+`jonasarts\SwissQrBill\Exception\InvalidQrBill` with the list of every violation
+(`->violations`, each with `field`, `code`, `detail`), before a page is started or
+anything is drawn. `InvalidQrBill` extends `\InvalidArgumentException`, so existing
+`catch` blocks still catch it.
+
+Switch on the strict mode for the whole application:
+
+```yaml
+# config/packages/tcpdf.yaml
+tcpdf:
+    qr_bill:
+        mode: strict    # default: lenient (deprecated)
+```
+
+for one document, or for one bill:
+
+```php
+use jonasarts\SwissQrBill\Mode;
+
+$pdf->setQrBillMode(Mode::STRICT);                                  // every bill of $pdf
+$pdf->addEsrPaymentFooter($payment, $recipient, $payer, qrBillMode: Mode::STRICT); // this bill
+```
+
+`addQrCodeEsrFooter()`, `addQrCodeEsrPage()`, `addEsrPaymentFooter()`,
+`addEsrPaymentPage()`, `PDFHelper::addQrCodeEsr()` and `PDFHelper::addEsrPayment()` take
+the optional `qrBillMode` argument (named so, because `mode` is the address type). A
+mode passed to the call wins over the document's, the document's over the
+configuration.
+
+What the strict mode rejects or does differently, for the bill as you pass it:
+
+| Input | Lenient (8.5 behaviour) | Strict |
+|---|---|---|
+| a field over its length (name 70, street 70, building number 16, postal code 16, town 35, message 140 characters) | cut with "..." | `too_long` |
+| a character outside the QR-bill character set; a line break or tab | encoded as given | `charset`, `line_break` |
+| creditor without name, postal code or town; a debtor with any field filled in but without them | encoded as given | `required` |
+| address type K (`EsrMode::MODE_K`, `Address::combined()`) | encoded | `address_type` |
+| a country code that is not an assigned ISO 3166-1 code (also one of the wrong length) | length checked only | `country` |
+| amount `0` | open amount | `amount` - use `null` for an open amount |
+| a QR reference or Creditor Reference with a wrong check digit | encoded as given | `reference` |
+| a QR reference with a plain IBAN as `qr_iban`, a Creditor Reference or none with a QR-IBAN as `iban`, an invalid IBAN | encoded as given | `account` |
+| names with surrounding blanks | trimmed | taken as given |
+| no debtor | the debtor group carries `S` and `CH` | the debtor group is empty (IG 2.3, 4.1.5) |
+| IBAN with blanks or in lower case | encoded as given | encoded without blanks, upper-cased |
+
+Clean the data where it is entered: `jonasarts\SwissQrBill\Text::normalize()` and
+`Validator::field()` check one field at a time, see the library's README. The bundle
+bills in CHF only, as before; the `currency` violation therefore does not occur.
+
+### Deprecated classes
+
+The bundle's QR-bill classes are thin wrappers around the library now, marked
+`@deprecated since 8.6` and removed in 9.0:
+
+| tcpdf2-bundle | jonasarts/swiss-qr-bill |
+|---|---|
+| `TCPDF\Enum\EsrMode::MODE_S` / `MODE_K` | `AddressType::STRUCTURED` / `AddressType::COMBINED` (K deprecated) |
+| `TCPDF\Enum\ReferenceType` | `ReferenceType` (same cases and methods) |
+| `TCPDF\Esr\EsrParty` | `Party` |
+| `TCPDF\Esr\EsrBill` | `QrBill` (`$mode` becomes `$addressType`) |
+| `TCPDF\Esr\QrPayload` | `Payload` |
+| `TCPDF\Utils\BankingUtils::breakStringIntoBlocks()` | `Format::blocks()` |
+| `TCPDF\Utils\BankingUtils::generateESRReferenceNumber($bic, $ref)` | `QrReference::generate($payload, $prefix)` - no six-digit rule, and zeros only are rejected; see the library's UPGRADE.md |
+| `TCPDF\Utils\BankingUtils::modulo10()` | `QrReference::generate()` / `QrReference::isValid()` |
+
+Every entry point that takes an `EsrMode` - the positional `$mode` argument and
+`EsrPayment::$mode` - also takes the library's `AddressType`:
+
+```diff
+-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
++use jonasarts\SwissQrBill\AddressType;
+
+-new EsrPayment(EsrMode::MODE_S, $qrIban, $iban, 199700, $reference);
++new EsrPayment(AddressType::STRUCTURED, $qrIban, $iban, 199700, $reference);
+```
+
+`EsrBillRenderer::render()` and `EsrInfoBlocks::receipt()` / `payment()` take the
+library's `QrBill` as well as the deprecated `EsrBill`.
+
 ## From `jonasarts/tcpdf-bundle` 8.x to `jonasarts/tcpdf2-bundle` 8.1.0
 
 ```diff
