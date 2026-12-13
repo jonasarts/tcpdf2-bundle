@@ -77,8 +77,16 @@ accurate, it is the only migration path there is.
   (`sys_get_temp_dir().'/tcpdf2-bundle/'.hash('xxh128', root|PHP_VERSION|mtime(installed.json))`),
   so no checkout loads a container compiled by another.
 - CI: GitHub Actions are pinned to commit SHAs (`uses: owner/action@<sha> # vX.Y.Z`),
-  CI tools to exact versions; Renovate keeps them current with a 3-day
-  `minimumReleaseAge` before auto-merge. Never switch back to floating tags.
+  CI tools to exact versions, Composer included (`tools: composer:X.Y.Z`, never
+  `composer:v2`; setup-php installs Composer in every job); Renovate keeps them
+  current (`helpers:pinGitHubActionDigests` for actions, one regex
+  `customManagers` entry per setup-php tool) with a 3-day `minimumReleaseAge`
+  before auto-merge. Never switch back to floating tags.
+- CI: every `actions/checkout` step has `with: { persist-credentials: false }`
+  (`composer update` runs third-party plugin code after the checkout; it must
+  not find the `GITHUB_TOKEN` in `.git/config`).
+- `SECURITY.md` (supported versions, reporting route) is user documentation:
+  shipped in the dist, never `export-ignore`d.
 - `phpunit.dist.xml` fails on warnings, deprecations and risky tests. Never relax
   that (e.g. `ignoreIndirectDeprecations` also hides deprecations of the bundle's
   own API); instead exclude a lowest-deps job only where the old dependencies are
