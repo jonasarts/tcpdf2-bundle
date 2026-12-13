@@ -21,8 +21,7 @@ use jonasarts\SwissQrBill\QrBill;
  * The receipt and the payment part show the same thing; the payment part adds the
  * "Zusätzliche Informationen" block. One definition serves both.
  *
- * The values and their print forms come from {@see QrBill} of `jonasarts/swiss-qr-bill`;
- * the deprecated {@see EsrBill} is read through the bill it wraps.
+ * The values and their print forms come from {@see QrBill} of `jonasarts/swiss-qr-bill`.
  */
 abstract class EsrInfoBlocks
 {
@@ -31,7 +30,7 @@ abstract class EsrInfoBlocks
      *
      * @return list<EsrInfoBlock>
      */
-    public static function receipt(QrBill|EsrBill $bill): array
+    public static function receipt(QrBill $bill): array
     {
         return self::build($bill, includeSubject: false);
     }
@@ -41,7 +40,7 @@ abstract class EsrInfoBlocks
      *
      * @return list<EsrInfoBlock>
      */
-    public static function payment(QrBill|EsrBill $bill): array
+    public static function payment(QrBill $bill): array
     {
         return self::build($bill, includeSubject: true);
     }
@@ -49,12 +48,8 @@ abstract class EsrInfoBlocks
     /**
      * @return list<EsrInfoBlock>
      */
-    private static function build(QrBill|EsrBill $bill, bool $includeSubject): array
+    private static function build(QrBill $bill, bool $includeSubject): array
     {
-        if ($bill instanceof EsrBill) {
-            $bill = $bill->toQrBill();
-        }
-
         $blocks = [new EsrInfoBlock('Konto / Zahlbar an', [
             $bill->ibanFormatted,
             $bill->recipient->name,

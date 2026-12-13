@@ -16,14 +16,16 @@ namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrBill;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrParty;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\EsrArgumentTypes;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
 use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
+use jonasarts\SwissQrBill\Exception\InvalidQrBillException;
+use jonasarts\SwissQrBill\Mode;
+use jonasarts\SwissQrBill\Party\AddressType;
+use jonasarts\SwissQrBill\Party\Party;
+use jonasarts\SwissQrBill\Payload;
+use jonasarts\SwissQrBill\QrBill;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -53,27 +55,36 @@ final class EsrEntryPointsTest extends TestCase
     }
 
     /**
-     * A6 landscape is 105 mm tall - the bill needs 105 mm plus clearance, so the bill
-     * moves to a page of its own.
+     * A page of A6 landscape is 105 mm tall - the bill needs 105 mm plus clearance, so the
+     * bill moves to a page of its own, in the document's format (A4).
      */
     public function testFooterStartsANewPageWhenTheBillDoesNotFit(): void
     {
-        $pdf = new TracingTCPDF('L', 'mm', 'A6');
-        $pdf->addPage();
+        $pdf = $this->lowPageDocument();
 
         $pdf->addQrCodeEsrFooter(...$this->arguments());
 
         $this->assertSame(2, $pdf->getNumPages());
+        $this->assertSame(210.0, round($pdf->getPageWidth(), 2));
     }
 
+    /**
+     * Without the break the bill would land on the A6 page, which is too narrow for it:
+     * the footer rejects it instead of starting a page.
+     */
     public function testFooterNeverBreaksWhenTheCallerOptsOut(): void
     {
-        $pdf = new TracingTCPDF('L', 'mm', 'A6');
-        $pdf->addPage();
+        $pdf = $this->lowPageDocument();
 
-        $pdf->addQrCodeEsrFooter(...[...$this->arguments(), 'use_optional_page_break' => false]);
+        try {
+            $pdf->addQrCodeEsrFooter(...[...$this->arguments(), 'use_optional_page_break' => false]);
+            $this->fail('the bill was drawn on a page too narrow for it');
+        } catch (InvalidArgumentException $invalidArgumentException) {
+            $this->assertSame('A QR-bill needs a page 210 mm wide; this one is 148 mm wide and would cut it off.', $invalidArgumentException->getMessage());
+        }
 
         $this->assertSame(1, $pdf->getNumPages());
+        $this->assertSame([], $pdf->trace);
     }
 
     /**
@@ -92,12 +103,12 @@ final class EsrEntryPointsTest extends TestCase
     /**
      * The typed entry points take the same decisions as the positional ones: for every
      * paper size and orientation, with and without the optional break, they start the same
-     * pages and draw the same bill.
+     * pages and draw the same bill - or reject it with the same message.
      */
     public function testTypedEntryPointsBehaveLikeThePositionalOnes(): void
     {
         $payment = new EsrPayment(
-            mode: EsrMode::MODE_S,
+            mode: AddressType::STRUCTURED,
             qrIban: 'CH4431999123000889012',
             iban: 'CH5800791123000889012',
             amount: 199700,
@@ -112,41 +123,128 @@ final class EsrEntryPointsTest extends TestCase
                 $case = $format.' '.$orientation;
 
                 foreach ([true, false] as $break) {
-                    $positional = $this->startedDocument($format, $orientation);
-                    $positional->addQrCodeEsrFooter(...[...$this->arguments(), 'use_optional_page_break' => $break]);
-
-                    $typed = $this->startedDocument($format, $orientation);
-                    $typed->addEsrPaymentFooter($payment, $recipient, $sender, $break);
-
-                    $this->assertSame($positional->getNumPages(), $typed->getNumPages(), $case.' footer, break '.var_export($break, true));
-                    $this->assertSame($positional->trace, $typed->trace, $case.' footer, break '.var_export($break, true));
+                    $this->assertSame(
+                        $this->outcome($format, $orientation, fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrFooter(...[...$this->arguments(), 'use_optional_page_break' => $break])),
+                        $this->outcome($format, $orientation, static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentFooter($payment, $recipient, $sender, $break)),
+                        $case.' footer, break '.var_export($break, true),
+                    );
                 }
 
-                $positional = $this->startedDocument($format, $orientation);
-                $positional->addQrCodeEsrPage(...$this->arguments());
-
-                $typed = $this->startedDocument($format, $orientation);
-                $typed->addEsrPaymentPage($payment, $recipient, $sender);
-
-                $this->assertSame($positional->getNumPages(), $typed->getNumPages(), $case.' page');
-                $this->assertSame($positional->trace, $typed->trace, $case.' page');
+                $this->assertSame(
+                    $this->outcome($format, $orientation, fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrPage(...$this->arguments())),
+                    $this->outcome($format, $orientation, static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentPage($payment, $recipient, $sender)),
+                    $case.' page',
+                );
             }
         }
     }
 
     /**
-     * The mode may be given as the enum as well as its letter.
+     * The address type may be given as the enum as well as its letter.
      */
     public function testModeMayBeGivenAsTheEnum(): void
     {
-        foreach (EsrMode::cases() as $mode) {
-            $byLetter = $this->startedDocument('A4', 'P');
-            PDFHelper::addQrCodeEsr($byLetter, ...[...$this->arguments(), 'mode' => $mode->value]);
+        $byLetter = $this->startedDocument('A4', 'P');
+        PDFHelper::addQrCodeEsr($byLetter, ...[...$this->arguments(), 'mode' => 'S']);
 
-            $byEnum = $this->startedDocument('A4', 'P');
-            PDFHelper::addQrCodeEsr($byEnum, ...[...$this->arguments(), 'mode' => $mode]);
+        $byEnum = $this->startedDocument('A4', 'P');
+        PDFHelper::addQrCodeEsr($byEnum, ...[...$this->arguments(), 'mode' => AddressType::STRUCTURED]);
 
-            $this->assertSame($byLetter->trace, $byEnum->trace, $mode->name);
+        $this->assertNotSame([], $byLetter->trace);
+        $this->assertSame($byLetter->trace, $byEnum->trace);
+    }
+
+    /**
+     * The combined address type K is no longer permitted by the standard: the library
+     * rejects it, whether given as the enum or as its letter.
+     */
+    public function testTheCombinedAddressTypeIsRejected(): void
+    {
+        foreach (['K', AddressType::COMBINED] as $mode) {
+            $pdf = $this->startedDocument('A4', 'P');
+
+            try {
+                PDFHelper::addQrCodeEsr($pdf, ...[...$this->arguments(), 'mode' => $mode]);
+                $this->fail('address type K was accepted');
+            } catch (InvalidQrBillException $e) {
+                $this->assertStringContainsString('address_type', $e->getMessage());
+            }
+
+            $this->assertSame([], $pdf->trace);
+        }
+    }
+
+    /**
+     * The lenient mode of 8.x was removed in 9.0: every entry point that takes a mode, and
+     * the document itself, reject it before anything is drawn.
+     */
+    public function testTheLenientModeIsRejected(): void
+    {
+        $recipient = Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
+        $payer = Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH');
+        $payment = new EsrPayment(AddressType::STRUCTURED, 'CH4431999123000889012', 'CH5800791123000889012', 199700, '210000000003139471430009017');
+        $lenient = Mode::LENIENT;
+
+        $calls = [
+            'setQrBillMode()' => static fn (TracingTCPDF $pdf) => $pdf->setQrBillMode($lenient),
+            'addQrCodeEsrFooter()' => fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrFooter(...[...$this->arguments(), 'qrBillMode' => $lenient]),
+            'addQrCodeEsrPage()' => fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrPage(...[...$this->arguments(), 'qrBillMode' => $lenient]),
+            'addEsrPaymentFooter()' => static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentFooter($payment, $recipient, $payer, qrBillMode: $lenient),
+            'addEsrPaymentPage()' => static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentPage($payment, $recipient, $payer, $lenient),
+            'PDFHelper::addQrCodeEsr()' => fn (TracingTCPDF $pdf) => PDFHelper::addQrCodeEsr($pdf, ...[...$this->arguments(), 'qrBillMode' => $lenient]),
+            'PDFHelper::addEsrPayment()' => static fn (TracingTCPDF $pdf) => PDFHelper::addEsrPayment($pdf, $payment, $recipient, $payer, $lenient),
+        ];
+
+        foreach ($calls as $case => $call) {
+            $pdf = $this->startedDocument('A4', 'P');
+
+            try {
+                $call($pdf);
+                $this->fail($case.' accepted the lenient mode');
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('The lenient QR-bill mode was removed in 9.0; use Mode::STRICT.', $e->getMessage(), $case);
+            }
+
+            $this->assertSame(1, $pdf->getNumPages(), $case.': started a page before rejecting');
+            $this->assertSame([], $pdf->trace, $case.': drew before rejecting');
+            $this->assertSame(Mode::STRICT, $pdf->getQrBillMode(), $case);
+        }
+    }
+
+    /**
+     * A page narrower than the bill's 210 mm (A5 portrait, A6) would cut it off: every
+     * entry point rejects it before a page is started or anything is drawn.
+     */
+    public function testABillOnAPageTooNarrowIsRejected(): void
+    {
+        $recipient = Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
+        $payer = Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH');
+        $payment = new EsrPayment(AddressType::STRUCTURED, 'CH4431999123000889012', 'CH5800791123000889012', 199700, '210000000003139471430009017');
+
+        $calls = [
+            'addQrCodeEsrFooter()' => fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrFooter(...$this->arguments()),
+            'addQrCodeEsrPage()' => fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrPage(...$this->arguments()),
+            'addEsrPaymentFooter()' => static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentFooter($payment, $recipient, $payer),
+            'addEsrPaymentPage()' => static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentPage($payment, $recipient, $payer),
+            'PDFHelper::addQrCodeEsr()' => fn (TracingTCPDF $pdf) => PDFHelper::addQrCodeEsr($pdf, ...$this->arguments()),
+            'PDFHelper::addEsrPayment()' => static fn (TracingTCPDF $pdf) => PDFHelper::addEsrPayment($pdf, $payment, $recipient, $payer),
+        ];
+
+        foreach (['A5 P' => ['A5', 'P', 148.0], 'A6 P' => ['A6', 'P', 105.0], 'A6 L' => ['A6', 'L', 148.0]] as $page => [$format, $orientation, $width]) {
+            foreach ($calls as $name => $call) {
+                $case = $name.' on '.$page;
+                $pdf = $this->startedDocument($format, $orientation);
+
+                try {
+                    $call($pdf);
+                    $this->fail($case.' drew the bill');
+                } catch (InvalidArgumentException $e) {
+                    $this->assertSame(sprintf('A QR-bill needs a page 210 mm wide; this one is %s mm wide and would cut it off.', $width), $e->getMessage(), $case);
+                }
+
+                $this->assertSame(1, $pdf->getNumPages(), $case.': started a page before rejecting');
+                $this->assertSame([], $pdf->trace, $case.': drew before rejecting');
+            }
         }
     }
 
@@ -156,8 +254,8 @@ final class EsrEntryPointsTest extends TestCase
      * of its own (the page variants), may break to one (the footers, on a page the bill
      * does not fit) or draws on the current page (the static helpers).
      *
-     * The typed variants get mode, country codes and amount checked by their value
-     * objects already; what is left to reject there is an asset. An asset is rejected
+     * The typed variants get the address type, country codes and amount checked by their
+     * value objects already; what is left to reject there is an asset. An asset is rejected
      * when the document could not draw it: missing, not an image, outside the document's
      * allowed paths, or an image the engine cannot import.
      */
@@ -184,9 +282,9 @@ final class EsrEntryPointsTest extends TestCase
         // reason => [positional override, expected exception, expected message prefix]
         $positionalRejections = [
             'invalid mode' => [['mode' => 'X'], InvalidArgumentException::class, 'Invalid ESR mode "X"'],
-            'recipient country code too long' => [['recipientCountryCode' => 'CHE'], InvalidArgumentException::class, 'recipient country code is not iso_3166_alpha2'],
-            'sender country code too short' => [['senderCountryCode' => 'C'], InvalidArgumentException::class, 'not enough sender country code data'],
-            'negative amount' => [['amount' => -1], SwissQrBillInvalidArgument::class, 'The QR-bill amount must not be negative'],
+            'recipient country code too long' => [['recipientCountryCode' => 'CHE'], InvalidQrBillException::class, 'The QR-bill breaks 1 rule(s): creditor.country [country] "CHE"'],
+            'sender country code too short' => [['senderCountryCode' => 'C'], InvalidQrBillException::class, 'The QR-bill breaks 1 rule(s): debtor.country [country] "C"'],
+            'negative amount' => [['amount' => -1], InvalidQrBillException::class, 'The QR-bill breaks 1 rule(s): amount [amount] The amount must not be negative'],
         ];
         foreach ($assetRejections as $reason => [$schere, $kreuz, $message]) {
             $positionalRejections[$reason] = [array_filter(['asset_schere' => $schere, 'asset_kreuz' => $kreuz]), InvalidArgumentException::class, $message];
@@ -195,7 +293,7 @@ final class EsrEntryPointsTest extends TestCase
         $recipient = Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
         $payer = Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH');
         $payment = static fn (?string $assetSchere, ?string $assetKreuz): EsrPayment => new EsrPayment(
-            mode: EsrMode::MODE_S,
+            mode: AddressType::STRUCTURED,
             qrIban: 'CH4431999123000889012',
             iban: 'CH5800791123000889012',
             amount: 199700,
@@ -220,16 +318,14 @@ final class EsrEntryPointsTest extends TestCase
         }
 
         foreach ($cases as $case => [$call, $exception, $message]) {
-            // A6 landscape: the bill does not fit, so the footers would break to a new page;
-            // the truncated image lies in an allowed path, so the engine itself rejects it
-            $pdf = new TracingTCPDF('L', 'mm', 'A6', [$allowed]);
-            $pdf->addPage();
-            $pdf->startTrace();
+            // an A6 landscape page: the bill does not fit, so the footers would break to a new
+            // page; the truncated image lies in an allowed path, so the engine itself rejects it
+            $pdf = $this->lowPageDocument([$allowed]);
 
             try {
                 $call($pdf);
                 $this->fail($case.' was accepted');
-            } catch (InvalidArgumentException|SwissQrBillInvalidArgument $e) {
+            } catch (InvalidArgumentException|SwissQrBillInvalidArgument|InvalidQrBillException $e) {
                 $this->assertSame($exception, $e::class, $case);
                 $this->assertStringStartsWith($message, $e->getMessage(), $case);
             }
@@ -248,14 +344,15 @@ final class EsrEntryPointsTest extends TestCase
     }
 
     /**
-     * The positional entry point checks the length only - see PDFHelper::assertCountryCode().
+     * The library checks the country codes: two upper-case letters, officially assigned
+     * (Implementation Guidelines 2.3, 4.2.2, element Ctry).
      *
      * @param EsrArgumentsOverride $override
      */
     #[DataProvider('countryCodeProvider')]
     public function testCountryCodesAreValidated(array $override, string $expectedMessage): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvalidQrBillException::class);
         $this->expectExceptionMessage($expectedMessage);
 
         PDFHelper::addQrCodeEsr(new TracingTCPDF(), ...[...$this->arguments(), ...$override]);
@@ -266,23 +363,12 @@ final class EsrEntryPointsTest extends TestCase
      */
     public static function countryCodeProvider(): iterable
     {
-        yield 'recipient too short' => [['recipientCountryCode' => 'C'], 'not enough recipient country code data'];
-        yield 'sender too short' => [['senderCountryCode' => ''], 'not enough sender country code data'];
-        yield 'recipient too long' => [['recipientCountryCode' => 'CHE'], 'recipient country code is not iso_3166_alpha2'];
-        yield 'sender too long' => [['senderCountryCode' => 'CHE'], 'sender country code is not iso_3166_alpha2'];
-    }
-
-    /**
-     * Unlike Address, the positional path accepts any two characters.
-     */
-    public function testTwoNonLetterCharactersAreAccepted(): void
-    {
-        $pdf = new TracingTCPDF();
-        $pdf->addPage();
-
-        PDFHelper::addQrCodeEsr($pdf, ...[...$this->arguments(), 'recipientCountryCode' => '12']);
-
-        $this->assertNotSame([], $pdf->trace);
+        yield 'recipient too short' => [['recipientCountryCode' => 'C'], 'creditor.country [country] "C"'];
+        yield 'sender empty' => [['senderCountryCode' => ''], 'debtor.country [required]'];
+        yield 'recipient too long' => [['recipientCountryCode' => 'CHE'], 'creditor.country [country] "CHE"'];
+        yield 'sender too long' => [['senderCountryCode' => 'CHE'], 'debtor.country [country] "CHE"'];
+        yield 'two digits' => [['recipientCountryCode' => '12'], 'creditor.country [country] "12"'];
+        yield 'not assigned' => [['senderCountryCode' => 'XX'], 'debtor.country [country] "XX"'];
     }
 
     public function testMissingAssetIsReported(): void
@@ -300,26 +386,27 @@ final class EsrEntryPointsTest extends TestCase
      * negative amount used to be encoded as "-1.00" while the payment part showed an empty
      * amount field; a too large one was encoded and printed as it was.
      *
-     * @param list<int> $amounts
+     * @param list<int>        $amounts
+     * @param non-empty-string $message
      */
     #[DataProvider('rejectedAmountProvider')]
     public function testEveryEntryPointRejectsAnAmountOutsideTheRange(array $amounts, string $message): void
     {
-        // on A6 landscape the bill does not fit, so the footer's optional page break would
-        // fire - the amount has to be checked before it
-        foreach ([['P', 'A4'], ['L', 'A6']] as [$orientation, $format]) {
+        // on an A6 landscape page the bill does not fit, so the footer's optional page break
+        // would fire - the amount has to be checked before it
+        foreach (['A4 page' => false, 'A6 landscape page' => true] as $page => $low) {
             foreach ($this->amountEntryPoints() as $name => $call) {
                 foreach ($amounts as $amount) {
-                    $case = sprintf('%s on %s %s', $name, $format, $orientation);
-                    $pdf = new TracingTCPDF($orientation, 'mm', $format);
-                    $pdf->addPage();
-                    $pdf->startTrace();
+                    $case = sprintf('%s on an %s', $name, $page);
+                    $pdf = $low ? $this->lowPageDocument() : $this->startedDocument('A4', 'P');
 
                     try {
                         $call($pdf, $amount);
                         $this->fail(sprintf('%s accepted the amount %d', $case, $amount));
-                    } catch (SwissQrBillInvalidArgument $e) {
-                        $this->assertSame(sprintf($message, $amount), $e->getMessage(), $case);
+                    } catch (SwissQrBillInvalidArgument|InvalidQrBillException $e) {
+                        // the drawing entry points report it among the bill's violations,
+                        // the value objects and the payload builder on their own
+                        $this->assertStringEndsWith(sprintf($message, $amount), $e->getMessage(), $case);
                     }
 
                     $this->assertSame([], $pdf->trace, $case.': drew before rejecting');
@@ -330,22 +417,22 @@ final class EsrEntryPointsTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{0: list<int>, 1: string}>
+     * @return iterable<string, array{0: list<int>, 1: non-empty-string}>
      */
     public static function rejectedAmountProvider(): iterable
     {
-        yield 'negative' => [[-1, -199700, \PHP_INT_MIN], 'The QR-bill amount must not be negative, got %d centimes.'];
-        yield 'above 999 999 999.99' => [[99_999_999_999 + 1, 100_000_000_000_00, \PHP_INT_MAX], 'The QR-bill amount must not exceed 999999999.99, got %d centimes.'];
+        yield 'negative' => [[-1, -199700, \PHP_INT_MIN], 'amount must not be negative, got %d centimes.'];
+        yield 'above 999 999 999.99' => [[99_999_999_999 + 1, 100_000_000_000_00, \PHP_INT_MAX], 'amount must not exceed 999999999.99, got %d centimes.'];
     }
 
     /**
-     * Zero keeps its meaning of "no amount" (an open bill); one centime and the maximum
-     * are accepted by every entry point.
+     * No amount (an open bill), one centime and the maximum are accepted by every entry
+     * point.
      */
     public function testEveryEntryPointAcceptsTheRange(): void
     {
         $entryPoints = $this->amountEntryPoints();
-        $amounts = [null, 0, 1, 99_999_999_999];
+        $amounts = [null, 1, 99_999_999_999];
         $accepted = 0;
 
         foreach ($entryPoints as $name => $call) {
@@ -367,15 +454,48 @@ final class EsrEntryPointsTest extends TestCase
     }
 
     /**
+     * An open bill has no amount: 0 is no longer read as "no amount" since 9.0, the entry
+     * points that draw a bill reject it (Implementation Guidelines 2.3, 4.2.2, element Amt).
+     */
+    public function testZeroIsNoLongerAnOpenAmount(): void
+    {
+        $recipient = Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
+        $payer = Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH');
+        $payment = new EsrPayment(AddressType::STRUCTURED, 'CH4431999123000889012', 'CH5800791123000889012', 0, '210000000003139471430009017');
+
+        $calls = [
+            'addQrCodeEsrFooter()' => fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrFooter(...[...$this->arguments(), 'amount' => 0]),
+            'addQrCodeEsrPage()' => fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrPage(...[...$this->arguments(), 'amount' => 0]),
+            'addEsrPaymentFooter()' => static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentFooter($payment, $recipient, $payer),
+            'addEsrPaymentPage()' => static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentPage($payment, $recipient, $payer),
+            'PDFHelper::addQrCodeEsr()' => fn (TracingTCPDF $pdf) => PDFHelper::addQrCodeEsr($pdf, ...[...$this->arguments(), 'amount' => 0]),
+            'PDFHelper::addEsrPayment()' => static fn (TracingTCPDF $pdf) => PDFHelper::addEsrPayment($pdf, $payment, $recipient, $payer),
+        ];
+
+        foreach ($calls as $case => $call) {
+            $pdf = $this->startedDocument('A4', 'P');
+
+            try {
+                $call($pdf);
+                $this->fail($case.' accepted the amount 0');
+            } catch (InvalidQrBillException $e) {
+                $this->assertStringContainsString('use null for an open amount, not 0', $e->getMessage(), $case);
+            }
+
+            $this->assertSame([], $pdf->trace, $case.': drew before rejecting');
+        }
+    }
+
+    /**
      * The maximum is encoded and printed exactly: centimes are divided into francs as a
      * float, which is exact for every amount the range allows.
      */
     public function testTheMaximumAmountIsEncodedAndPrintedExactly(): void
     {
-        $party = new EsrParty(name: 'Robert Schneider AG', street: 'Rue du Lac', buildingNumber: '1268', postalCode: '2501', city: 'Biel', countryCode: 'CH');
-        $bill = EsrBill::create(EsrMode::MODE_S, $party, $party, 'CH4431999123000889012', 'CH5800791123000889012', 99_999_999_999, '210000000003139471430009017', '');
+        $party = new Party(name: 'Robert Schneider AG', street: 'Rue du Lac', buildingNumber: '1268', postalCode: '2501', city: 'Biel', countryCode: 'CH');
+        $bill = QrBill::create(AddressType::STRUCTURED, $party, $party, 'CH4431999123000889012', 'CH5800791123000889012', 99_999_999_999, '210000000003139471430009017', '', Mode::STRICT);
 
-        // printed with the thousands separator, encoded without (see EsrBillTest)
+        // printed with the thousands separator, encoded without
         $this->assertSame('999 999 999.99', $bill->amountPrinted);
         $this->assertSame('999999999.99', explode("\n", $bill->qrPayload())[18]);
     }
@@ -385,7 +505,7 @@ final class EsrEntryPointsTest extends TestCase
      */
     private function amountEntryPoints(): array
     {
-        $party = new EsrParty(name: 'Robert Schneider AG', street: 'Rue du Lac', buildingNumber: '1268', postalCode: '2501', city: 'Biel', countryCode: 'CH');
+        $party = new Party(name: 'Robert Schneider AG', street: 'Rue du Lac', buildingNumber: '1268', postalCode: '2501', city: 'Biel', countryCode: 'CH');
         $recipient = Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
         $payer = Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH');
 
@@ -395,11 +515,45 @@ final class EsrEntryPointsTest extends TestCase
             'TCPDF::addQrCodeEsrPage()' => fn (TracingTCPDF $pdf, ?int $amount) => $pdf->addQrCodeEsrPage(...[...$this->arguments(), 'amount' => $amount]),
             // the typed entry points take an EsrPayment, which checks the amount when it is
             // built - before addEsrPaymentFooter() / addEsrPaymentPage() ever run
-            'EsrPayment::__construct()' => static fn (TracingTCPDF $pdf, ?int $amount) => $pdf->addEsrPaymentFooter(new EsrPayment(EsrMode::MODE_S, 'CH4431999123000889012', 'CH5800791123000889012', $amount, '210000000003139471430009017'), $recipient, $payer),
+            'EsrPayment::__construct()' => static fn (TracingTCPDF $pdf, ?int $amount) => $pdf->addEsrPaymentFooter(new EsrPayment(AddressType::STRUCTURED, 'CH4431999123000889012', 'CH5800791123000889012', $amount, '210000000003139471430009017'), $recipient, $payer),
             'PDFHelper::getQrDataS()' => static fn (TracingTCPDF $pdf, ?int $amount) => PDFHelper::getQrDataS('CH4431999123000889012', 'R', 'S', '1', '2501', 'Biel', 'CH', $amount, 'P', 'S', '2', '9400', 'City', 'CH', '210000000003139471430009017', ''),
-            'QrPayload::build()' => static fn (TracingTCPDF $pdf, ?int $amount) => QrPayload::build(EsrMode::MODE_S, 'CH4431999123000889012', $party, $party, $amount, '210000000003139471430009017', ''),
-            'EsrBill::create()' => static fn (TracingTCPDF $pdf, ?int $amount) => EsrBill::create(EsrMode::MODE_S, $party, $party, 'CH4431999123000889012', 'CH5800791123000889012', $amount, '210000000003139471430009017', ''),
+            'Payload::build()' => static fn (TracingTCPDF $pdf, ?int $amount) => Payload::build(AddressType::STRUCTURED, 'CH4431999123000889012', $party, $party, $amount, '210000000003139471430009017', ''),
         ];
+    }
+
+    /**
+     * An A4 document whose current page is A6 landscape: too low for the bill, which needs
+     * 105 mm plus clearance, and too narrow.
+     *
+     * @param list<string> $extraAllowedPaths
+     */
+    private function lowPageDocument(array $extraAllowedPaths = []): TracingTCPDF
+    {
+        $pdf = new TracingTCPDF('P', 'mm', 'A4', $extraAllowedPaths);
+        $pdf->addPage(['format' => 'A6', 'orientation' => 'L']);
+        $pdf->startTrace();
+
+        return $pdf;
+    }
+
+    /**
+     * What a call does to a fresh document: the pages and the trace, or the rejection.
+     *
+     * @param callable(TracingTCPDF): mixed $call
+     *
+     * @return array{pages: int, trace: list<string>, error: ?string}
+     */
+    private function outcome(string $format, string $orientation, callable $call): array
+    {
+        $pdf = $this->startedDocument($format, $orientation);
+
+        try {
+            $call($pdf);
+        } catch (InvalidArgumentException $invalidArgumentException) {
+            return ['pages' => $pdf->getNumPages(), 'trace' => $pdf->trace, 'error' => $invalidArgumentException->getMessage()];
+        }
+
+        return ['pages' => $pdf->getNumPages(), 'trace' => $pdf->trace, 'error' => null];
     }
 
     private function startedDocument(string $format, string $orientation): TracingTCPDF

@@ -41,19 +41,16 @@ abstract class EsrBillRenderer
     private const string ELLIPSIS = '...';
 
     /**
-     * @param QrBill|EsrBill $bill          the bill; the deprecated {@see EsrBill} is drawn
-     *                                      through the {@see QrBill} it wraps
-     * @param string         $scissorsAsset absolute path of the scissors glyph
-     * @param string         $crossAsset    absolute path of the Swiss cross
+     * @param string $scissorsAsset absolute path of the scissors glyph
+     * @param string $crossAsset    absolute path of the Swiss cross
      *
-     * @throws InvalidArgumentException if an asset is not an image; the entry points have
+     * @throws InvalidArgumentException if the page is narrower than the bill or an asset is
+     *                                  not an image; the entry points of the document have
      *                                  checked both before they start a page
      */
-    public static function render(TCPDF $pdf, QrBill|EsrBill $bill, string $scissorsAsset, string $crossAsset): void
+    public static function render(TCPDF $pdf, QrBill $bill, string $scissorsAsset, string $crossAsset): void
     {
-        if ($bill instanceof EsrBill) {
-            $bill = $bill->toQrBill();
-        }
+        self::assertPageWidth($pdf->getPageWidth());
 
         $outerBorder = $pdf->getEsrOuterBorder();
         $top = self::top($pdf);
@@ -68,23 +65,31 @@ abstract class EsrBillRenderer
     }
 
     /**
-     * Y of the fold line on the current page: the bill ends at the bottom edge.
+     * A page narrower than the bill would cut it off (A5 portrait, A6), so it is rejected.
      *
-     * A page narrower than the bill cuts it off. Drawing it there is deprecated, not
-     * rejected, because 8.6 drew it; it throws in 9.0.
+     * @internal
+     *
+     * @param float $width the page width in mm
+     *
+     * @throws InvalidArgumentException if the page is narrower than the bill
+     */
+    public static function assertPageWidth(float $width): void
+    {
+        // the engine keeps the page size in points, so 297 mm come back as 297.00008
+        $width = round($width, 2);
+
+        if ($width < EsrLayout::A4_WIDTH) {
+            throw new InvalidArgumentException(sprintf('A QR-bill needs a page %s mm wide; this one is %s mm wide and would cut it off.', EsrLayout::A4_WIDTH, $width));
+        }
+    }
+
+    /**
+     * Y of the fold line on the current page: the bill ends at the bottom edge.
      */
     private static function top(TCPDF $pdf): float
     {
         // the engine keeps the page size in points, so 297 mm come back as 297.00008
-        $width = round($pdf->getPageWidth(), 2);
-        $height = round($pdf->getPageHeight(), 2);
-
-        if ($width < EsrLayout::A4_WIDTH) {
-            // silenced, as Symfony does: it reaches the deprecation log, not the output
-            @trigger_error(sprintf('Since jonasarts/tcpdf2-bundle 8.7: a QR-bill drawn on a page %s mm wide is cut off, it needs %s mm; this will throw a %s in 9.0.', $width, EsrLayout::A4_WIDTH, InvalidArgumentException::class), \E_USER_DEPRECATED);
-        }
-
-        return $height - EsrLayout::PART_HEIGHT;
+        return round($pdf->getPageHeight(), 2) - EsrLayout::PART_HEIGHT;
     }
 
     /**

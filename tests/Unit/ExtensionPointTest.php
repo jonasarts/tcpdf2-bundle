@@ -15,9 +15,9 @@ namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\InvoicePdf;
+use jonasarts\SwissQrBill\Party\AddressType;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -33,7 +33,7 @@ final class ExtensionPointTest extends TestCase
         $pdf->addPage();
         $pdf->addLetterhead('Muster AG');
         $pdf->addEsrPaymentFooter(
-            new EsrPayment(mode: EsrMode::MODE_S, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012', amount: 199700, reference: '210000000003139471430009017'),
+            new EsrPayment(mode: AddressType::STRUCTURED, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012', amount: 199700, reference: '210000000003139471430009017'),
             Address::structured('Muster AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH'),
             Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH'),
         );

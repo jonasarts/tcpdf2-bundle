@@ -15,10 +15,10 @@ namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\EsrArgumentTypes;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
+use jonasarts\SwissQrBill\Party\AddressType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -29,10 +29,10 @@ use PHPUnit\Framework\TestCase;
  * the complete, ordered sequence of drawing calls, so the rendering can be restructured
  * with a diff to review rather than a PDF to eyeball.
  *
- * The five scenarios between them exercise every branch: both address modes, both amount
- * states (printed vs. corner-marked box), reference present vs. absent (which also
- * switches the QR-IBAN for the plain IBAN), a named vs. an empty payer, and a payer named
- * but without an address.
+ * The four scenarios between them exercise every branch: both amount states (printed vs.
+ * corner-marked box), reference present vs. absent (which also switches the QR-IBAN for
+ * the plain IBAN), a named vs. an empty payer, and a payer without street and building
+ * number. The combined address type K is rejected by the standard since 9.0.
  *
  * Regenerating after an intentional layout change:
  *
@@ -69,32 +69,6 @@ final class EsrLayoutTest extends TestCase
             'senderBuildingNumber' => '28',
             'senderPostalCode' => '9400',
             'senderCity' => 'Rorschach',
-            'senderCountryCode' => 'CH',
-            'qr_iban' => 'CH4431999123000889012',
-            'iban' => 'CH5800791123000889012',
-            'amount' => 199700,
-            'reference' => '210000000003139471430009017',
-            'subject' => 'Order from 15.06.2026',
-        ]];
-
-        // combined address lines - same bill, mode K
-        yield 'combined' => ['esr_layout_k_full', [
-            'mode' => 'K',
-            'recipientName' => 'Robert Schneider AG',
-            'recipientAddress1' => 'Rue du Lac 1268',
-            'recipientAddress2' => '2501 Biel',
-            'recipientStreet' => null,
-            'recipientBuildingNumber' => null,
-            'recipientPostalCode' => null,
-            'recipientCity' => null,
-            'recipientCountryCode' => 'CH',
-            'senderName' => 'Pia-Maria Rutschmann-Schnyder',
-            'senderAddress1' => 'Grosse Marktgasse 28',
-            'senderAddress2' => '9400 Rorschach',
-            'senderStreet' => null,
-            'senderBuildingNumber' => null,
-            'senderPostalCode' => null,
-            'senderCity' => null,
             'senderCountryCode' => 'CH',
             'qr_iban' => 'CH4431999123000889012',
             'iban' => 'CH5800791123000889012',
@@ -158,10 +132,9 @@ final class EsrLayoutTest extends TestCase
             'subject' => 'Order from 15.06.2026',
         ]];
 
-        // a named payer whose structured address is empty. Mode S emits its two address
-        // lines unconditionally, so this renders empty lines where mode K would omit them -
-        // an asymmetry the printed blocks have always had.
-        yield 'structured without payer address' => ['esr_layout_s_bare_payer', [
+        // a payer with postal code and town only (street and building number are optional,
+        // Implementation Guidelines 2.3, 4.2.2): the printed block keeps its address lines
+        yield 'structured without payer street' => ['esr_layout_s_bare_payer', [
             'mode' => 'S',
             'recipientName' => 'Robert Schneider AG',
             'recipientAddress1' => null,
@@ -176,8 +149,8 @@ final class EsrLayoutTest extends TestCase
             'senderAddress2' => null,
             'senderStreet' => null,
             'senderBuildingNumber' => null,
-            'senderPostalCode' => null,
-            'senderCity' => null,
+            'senderPostalCode' => '9400',
+            'senderCity' => 'Rorschach',
             'senderCountryCode' => 'CH',
             'qr_iban' => 'CH4431999123000889012',
             'iban' => 'CH5800791123000889012',
@@ -231,7 +204,7 @@ final class EsrLayoutTest extends TestCase
         PDFHelper::addEsrPayment(
             $dto,
             new EsrPayment(
-                mode: EsrMode::MODE_S,
+                mode: AddressType::STRUCTURED,
                 qrIban: 'CH4431999123000889012',
                 iban: 'CH5800791123000889012',
                 amount: 199700,

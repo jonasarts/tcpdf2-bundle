@@ -22,22 +22,11 @@ parameters:
             identifier: missingType.checkedException
             path: tests/*
         # Checked exceptions a callee declares that cannot occur here, by construction:
-        # EsrBill::create() always builds in Mode::LENIENT, which never throws InvalidQrBill.
-        -
-            identifier: missingType.checkedException
-            message: '#EsrBill::create\(\) throws checked exception jonasarts\\SwissQrBill\\Exception\\InvalidQrBill#'
-            path: src/TCPDF/Esr/EsrBill.php
-        # The probe document is built from this document's own, already checked format and
+        # the probe document is built from this document's own, already checked format and
         # orientation, and its already resolved extra allowed paths.
         -
             identifier: missingType.checkedException
             message: '#TCPDF::measureHtmlHeight\(\) throws checked exception jonasarts\\Bundle\\TCPDFBundle\\Exception\\InvalidArgumentException#'
             path: src/TCPDF/TCPDF.php
-        # generateESRReferenceNumber() checks digits, lengths and the all-zero reference
-        # itself before it calls QrReference::generate(), so nothing it rejects arrives.
-        -
-            identifier: missingType.checkedException
-            message: '#BankingUtils::generateESRReferenceNumber\(\) throws checked exception jonasarts\\SwissQrBill\\Exception\\InvalidArgumentException#'
-            path: src/TCPDF/Utils/BankingUtils.php
     bootstrapFiles:
         - vendor/autoload.php

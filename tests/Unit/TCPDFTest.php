@@ -131,32 +131,32 @@ class TCPDFTest extends TestCase
     }
 
     /**
-     * An extra allowed path that does not resolve used to be dropped without a word, so a
-     * typo surfaced only later, as the engine refusing to read a file. It is still dropped,
-     * but raises a deprecation (silenced, as Symfony does): it throws in 9.0. An empty path
+     * An extra allowed path that does not resolve is rejected, so a typo shows where the
+     * document is built and not as the engine refusing to read a file later. An empty path
      * counts as one that does not resolve: realpath() would make it the working directory.
      *
      * Swept: a missing, an empty and a blank path, alone and between existing ones;
-     * existing paths raise nothing.
+     * existing paths are accepted.
      */
-    public function testAnExtraAllowedPathThatDoesNotResolveIsDeprecated(): void
+    public function testAnExtraAllowedPathThatDoesNotResolveIsRejected(): void
     {
-        $message = static fn (string $path): string => sprintf('Since jonasarts/tcpdf2-bundle 8.7: the allowed path "%s" cannot be resolved and is ignored; this will throw a jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException in 9.0.', $path);
-
         foreach (['/nowhere/tcpdf2-fonts', '', ' '] as $missing) {
             foreach ([[$missing], [__DIR__, $missing, self::allowedFixtures()]] as $paths) {
-                $this->assertSame([$message($missing)], $this->deprecations(static fn (): TCPDF => new TCPDF('P', 'mm', 'A4', $paths)), var_export($paths, true));
+                try {
+                    new TCPDF('P', 'mm', 'A4', $paths);
+                    $this->fail(var_export($paths, true).' was accepted');
+                } catch (InvalidArgumentException $e) {
+                    $this->assertSame(sprintf('The allowed path "%s" cannot be resolved.', $missing), $e->getMessage(), var_export($paths, true));
+                }
             }
         }
 
-        $this->assertSame([], $this->deprecations(static fn (): TCPDF => new TCPDF('P', 'mm', 'A4', [__DIR__, sys_get_temp_dir()])));
-        $this->assertSame([], $this->deprecations(static fn (): TCPDF => new TCPDF()));
+        $this->assertInstanceOf(TCPDF::class, new TCPDF('P', 'mm', 'A4', [__DIR__, sys_get_temp_dir()]));
     }
 
     /**
      * The extra allowed paths are what lets the engine read an application's own images,
-     * fonts and PDFs: a path that resolves reaches the file sandbox, wherever it stands
-     * next to one that does not.
+     * fonts and PDFs: a path that resolves reaches the file sandbox.
      */
     public function testAnExtraAllowedPathReachesTheEngine(): void
     {
@@ -164,13 +164,8 @@ class TCPDFTest extends TestCase
 
         $this->assertImageIsRefused($image, new TCPDF());
 
-        foreach ([[self::allowedFixtures()], ['/nowhere/tcpdf2-fonts', self::allowedFixtures()], [self::allowedFixtures(), '/nowhere/tcpdf2-fonts']] as $paths) {
-            $pdf = null;
-            $this->deprecations(static function () use ($paths, &$pdf): void {
-                $pdf = new TCPDF('P', 'mm', 'A4', $paths);
-            });
-            $this->assertInstanceOf(TCPDF::class, $pdf);
-
+        foreach ([[self::allowedFixtures()], [__DIR__, self::allowedFixtures()], [self::allowedFixtures(), __DIR__]] as $paths) {
+            $pdf = new TCPDF('P', 'mm', 'A4', $paths);
             $pdf->addPage();
             $pdf->drawImage($image, 10, 10, 7, 7);
 
@@ -179,41 +174,18 @@ class TCPDFTest extends TestCase
     }
 
     /**
-     * realpath('') is the working directory: an empty extra path must not open it.
+     * measureHtmlHeight() builds a probe document with this document's extra paths, already
+     * resolved: measuring works with them and raises nothing.
      */
-    public function testAnEmptyExtraAllowedPathDoesNotAllowTheWorkingDirectory(): void
+    public function testMeasuringWorksWithExtraAllowedPaths(): void
     {
-        $cwd = (string) getcwd();
-        $pdf = null;
-        chdir(self::allowedFixtures());
+        $pdf = new TCPDF('P', 'mm', 'A4', [self::allowedFixtures()]);
+        $pdf->addPage();
 
-        try {
-            $this->deprecations(static function () use (&$pdf): void {
-                $pdf = new TCPDF('P', 'mm', 'A4', ['']);
-            });
-        } finally {
-            chdir($cwd);
-        }
-
-        $this->assertInstanceOf(TCPDF::class, $pdf);
-        $this->assertImageIsRefused(self::allowedFixtures().'/ch-kreuz.png', $pdf);
-    }
-
-    /**
-     * measureHtmlHeight() builds a probe document with this document's extra paths. It gets
-     * them resolved, so a bad path is reported once, where the document is built, and not
-     * again on every measurement.
-     */
-    public function testMeasuringDoesNotRepeatTheDeprecation(): void
-    {
-        $deprecations = $this->deprecations(static function (): void {
-            $pdf = new TCPDF('P', 'mm', 'A4', ['/nowhere/tcpdf2-fonts', self::allowedFixtures()]);
-            $pdf->addPage();
+        $this->assertSame([], $this->deprecations(static function () use ($pdf): void {
             $pdf->measureHtmlHeight('<p>one</p>', 80);
             $pdf->measureHtmlHeight('<p>two</p>', 80);
-        });
-
-        $this->assertCount(1, $deprecations);
+        }));
     }
 
     /**

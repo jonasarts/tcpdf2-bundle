@@ -15,11 +15,11 @@ namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\MeasuringTCPDF;
+use jonasarts\SwissQrBill\Party\AddressType;
+use jonasarts\SwissQrBill\Payload;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -121,14 +121,14 @@ final class EsrFitTest extends TestCase
     {
         for ($border = EsrLayout::OUTER_BORDER_MIN; $border <= EsrLayout::OUTER_BORDER_MAX; $border += 0.5) {
             // the largest amount is the widest text of the amount columns
-            foreach ([199700, QrPayload::MAX_AMOUNT, null] as $amount) {
+            foreach ([199700, Payload::MAX_AMOUNT, null] as $amount) {
                 $pdf = new MeasuringTCPDF();
                 $pdf->setEsrOuterBorder($border);
                 $pdf->addPage();
 
                 PDFHelper::addEsrPayment(
                     $pdf,
-                    new EsrPayment(mode: EsrMode::MODE_S, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012', amount: $amount, reference: '210000000003139471430009017', subject: 'Order from 15.06.2026'),
+                    new EsrPayment(mode: AddressType::STRUCTURED, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012', amount: $amount, reference: '210000000003139471430009017', subject: 'Order from 15.06.2026'),
                     Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH'),
                     Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH'),
                 );
@@ -159,7 +159,7 @@ final class EsrFitTest extends TestCase
 
                     PDFHelper::addEsrPayment(
                         $pdf,
-                        new EsrPayment(mode: EsrMode::MODE_S, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012', amount: $amount, reference: '210000000003139471430009017', subject: 'Order from 15.06.2026'),
+                        new EsrPayment(mode: AddressType::STRUCTURED, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012', amount: $amount, reference: '210000000003139471430009017', subject: 'Order from 15.06.2026'),
                         Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH'),
                         $withPayer ? Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH') : Address::structured('', null, null, null, null, 'CH'),
                     );
@@ -262,12 +262,13 @@ final class EsrFitTest extends TestCase
      */
     private function render(callable $text, int $length, bool $withPayer): MeasuringTCPDF
     {
+        // name, postal code and town are required by the standard
         $address = Address::structured(
             $text($length) ?: 'X',
             $text($length) ?: null,
             $text(min($length, 16)) ?: null,
-            $text(min($length, 16)) ?: null,
-            $text(min($length, 35)) ?: null,
+            $text(min($length, 16)) ?: '1',
+            $text(min($length, 35)) ?: 'X',
             'CH',
         );
 
@@ -287,7 +288,7 @@ final class EsrFitTest extends TestCase
     private function payment(string $subject): EsrPayment
     {
         return new EsrPayment(
-            mode: EsrMode::MODE_S,
+            mode: AddressType::STRUCTURED,
             qrIban: 'CH4431999123000889012',
             iban: 'CH5800791123000889012',
             amount: 199700,

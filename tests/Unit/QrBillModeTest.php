@@ -14,28 +14,27 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
 use Closure;
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\EsrArgumentTypes;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
-use jonasarts\SwissQrBill\AddressType;
-use jonasarts\SwissQrBill\Exception\InvalidQrBill;
+use jonasarts\SwissQrBill\Exception\InvalidQrBillException;
 use jonasarts\SwissQrBill\Mode;
-use jonasarts\SwissQrBill\Violation;
+use jonasarts\SwissQrBill\Party\AddressType;
+use jonasarts\SwissQrBill\Validation\Violation;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The strict QR-bill mode (opt-in since 8.6) and the deprecated lenient default.
+ * The strict QR-bill mode, the only one since 9.0 (the lenient mode of 8.x was removed).
  *
- * Strict mode hands the bill to `jonasarts/swiss-qr-bill` unchanged and lets it check every
- * rule of the Implementation Guidelines; a rejected bill throws the library's
- * {@see InvalidQrBill} with the violation list, before a page is started or anything is
- * drawn (the 8.5.1 rule). The lenient mode is the 8.5 behaviour, which the rest of the
- * suite pins unchanged.
+ * The bill goes to `jonasarts/swiss-qr-bill` unchanged, which checks every rule of the
+ * Implementation Guidelines; a rejected bill throws the library's
+ * {@see InvalidQrBillException} with the violation list, before a page is started or
+ * anything is drawn.
  *
  * @phpstan-import-type EsrArguments from EsrArgumentTypes
  * @phpstan-import-type EsrArgumentsOverride from EsrArgumentTypes
@@ -70,7 +69,7 @@ final class QrBillModeTest extends TestCase
                 try {
                     $call($pdf, $arguments, $perCall ? Mode::STRICT : null);
                     $this->fail($case.' was accepted');
-                } catch (InvalidQrBill $e) {
+                } catch (InvalidQrBillException $e) {
                     $this->assertSame([$code], array_values(array_unique(array_map(static fn (Violation $violation): string => $violation->code, $e->violations))), $case.': '.$e->getMessage());
                 }
 
@@ -106,39 +105,37 @@ final class QrBillModeTest extends TestCase
         try {
             PDFHelper::addQrCodeEsr(new TracingTCPDF(), ...[...self::arguments(), 'recipientCountryCode' => 'CHE', 'amount' => 0, 'qrBillMode' => Mode::STRICT]);
             $this->fail('the bill was accepted');
-        } catch (InvalidQrBill $invalidQrBill) {
+        } catch (InvalidQrBillException $invalidQrBillException) {
             $this->assertSame(
                 [['creditor.country', Violation::COUNTRY], ['amount', Violation::AMOUNT]],
-                array_map(static fn (Violation $violation): array => [$violation->field, $violation->code], $invalidQrBill->violations),
+                array_map(static fn (Violation $violation): array => [$violation->field, $violation->code], $invalidQrBillException->violations),
             );
         }
     }
 
     /**
-     * For a bill that is valid by the standard, the strict mode draws exactly what the
-     * lenient one draws.
+     * The document's mode and an explicit {@see Mode::STRICT} draw the same bill.
      */
-    public function testAValidBillIsDrawnTheSameInBothModes(): void
+    public function testAValidBillIsDrawnTheSameWithAndWithoutAnExplicitMode(): void
     {
         foreach ($this->entryPoints() as $entryPoint => $call) {
-            $lenient = self::startedDocument();
-            $call($lenient, self::arguments(), Mode::LENIENT);
+            $byDefault = self::startedDocument();
+            $call($byDefault, self::arguments(), null);
 
             $strict = self::startedDocument();
             $call($strict, self::arguments(), Mode::STRICT);
 
             $this->assertNotSame([], $strict->trace, $entryPoint);
-            $this->assertSame($lenient->trace, $strict->trace, $entryPoint);
-            $this->assertSame($lenient->getNumPages(), $strict->getNumPages(), $entryPoint);
+            $this->assertSame($byDefault->trace, $strict->trace, $entryPoint);
+            $this->assertSame($byDefault->getNumPages(), $strict->getNumPages(), $entryPoint);
         }
     }
 
     /**
-     * The one difference for valid input (swiss-qr-bill UPGRADE-1.0.md): without a debtor the
-     * strict mode leaves the debtor group empty (IG 2.3, 4.1.5), the lenient one writes the
-     * address type and the country as 8.5 did.
+     * Without a debtor the debtor group stays empty (IG 2.3, 4.1.5); 8.x in its lenient
+     * default wrote the address type and the country there.
      */
-    public function testWithoutADebtorOnlyTheStrictModeLeavesTheDebtorGroupEmpty(): void
+    public function testWithoutADebtorTheDebtorGroupStaysEmpty(): void
     {
         $arguments = [
             ...self::arguments(),
@@ -149,57 +146,43 @@ final class QrBillModeTest extends TestCase
             'senderCity' => null,
         ];
 
-        $debtorGroup = static fn (Mode $mode): array => \array_slice(explode("\n", PDFHelper::prepareQrCodeEsr(...[...$arguments, 'qrBillMode' => $mode])['bill']->qrPayload()), 20, 7);
+        $payload = PDFHelper::prepareQrCodeEsr(...$arguments)['bill']->qrPayload();
 
-        $this->assertSame(['S', '', '', '', '', '', 'CH'], $debtorGroup(Mode::LENIENT));
-        $this->assertSame(array_fill(0, 7, ''), $debtorGroup(Mode::STRICT));
+        $this->assertSame(array_fill(0, 7, ''), \array_slice(explode("\n", $payload), 20, 7));
     }
 
-    /**
-     * A mode passed to the call wins over the document's mode, either way round.
-     */
-    public function testTheModeOfTheCallWinsOverTheModeOfTheDocument(): void
-    {
-        // amount 0: an open bill in lenient mode, a violation in strict mode
-        $openBill = [...self::arguments(), 'amount' => 0];
-
-        $pdf = self::startedDocument();
-        $pdf->setQrBillMode(Mode::STRICT);
-        $pdf->addQrCodeEsrFooter(...[...$openBill, 'qrBillMode' => Mode::LENIENT]);
-        $this->assertNotSame([], $pdf->trace);
-
-        $pdf = self::startedDocument();
-        $this->expectException(InvalidQrBill::class);
-        $pdf->addQrCodeEsrFooter(...[...$openBill, 'qrBillMode' => Mode::STRICT]);
-    }
-
-    public function testTheDocumentIsLenientUntilToldOtherwise(): void
+    public function testTheDocumentIsStrictAndStaysStrict(): void
     {
         $pdf = new TCPDF();
-        $this->assertSame(Mode::LENIENT, $pdf->getQrBillMode());
+        $this->assertSame(Mode::STRICT, $pdf->getQrBillMode());
 
         $pdf->setQrBillMode(Mode::STRICT);
+        $this->assertSame(Mode::STRICT, $pdf->getQrBillMode());
+
+        try {
+            $pdf->setQrBillMode(Mode::LENIENT);
+            $this->fail('the lenient mode was accepted');
+        } catch (InvalidArgumentException $invalidArgumentException) {
+            $this->assertSame('The lenient QR-bill mode was removed in 9.0; use Mode::STRICT.', $invalidArgumentException->getMessage());
+        }
+
         $this->assertSame(Mode::STRICT, $pdf->getQrBillMode());
     }
 
     /**
-     * The lenient default raises the deprecation of `jonasarts/swiss-qr-bill` (silenced, as
-     * Symfony does, so PHPUnit and the deprecation log report it and nothing else changes);
-     * a structured bill in strict mode raises none.
+     * A structured bill raises no deprecation, whichever entry point draws it: the lenient
+     * mode, whose deprecation `jonasarts/swiss-qr-bill` raises, is never used.
      */
-    public function testOnlyTheLenientModeRaisesTheDeprecationOfTheLibrary(): void
+    public function testDrawingABillRaisesNoDeprecation(): void
     {
-        $this->assertContains(
-            'Since jonasarts/swiss-qr-bill 1.0: Mode::LENIENT is deprecated and will be removed in 2.0, use Mode::STRICT.',
-            $this->deprecations(static fn () => self::startedDocument()->addQrCodeEsrFooter(...self::arguments())),
-        );
-
-        $this->assertSame([], $this->deprecations(static fn () => self::startedDocument()->addQrCodeEsrFooter(...[...self::arguments(), 'qrBillMode' => Mode::STRICT])));
+        foreach ($this->entryPoints() as $entryPoint => $call) {
+            $this->assertSame([], $this->deprecations(static fn () => $call(self::startedDocument(), self::arguments(), null)), $entryPoint);
+        }
     }
 
     /**
-     * The address type may be given as the library's {@see AddressType}, as the deprecated
-     * {@see EsrMode} or as its letter.
+     * The address type may be given as the library's {@see AddressType} or as its letter,
+     * to the positional and to the typed entry points.
      */
     public function testTheAddressTypeMayBeGivenAsTheLibrarysEnum(): void
     {
@@ -212,14 +195,10 @@ final class QrBillModeTest extends TestCase
         $this->assertSame($byLetter->trace, $byEnum->trace);
 
         [$payment, $recipient, $sender] = self::typed(self::arguments());
-        $byEsrMode = self::startedDocument();
-        $byEsrMode->addEsrPaymentFooter(new EsrPayment(EsrMode::MODE_S, $payment->qrIban, $payment->iban, $payment->amount, $payment->reference, $payment->subject), $recipient, $sender);
-
         $byAddressType = self::startedDocument();
         $byAddressType->addEsrPaymentFooter($payment, $recipient, $sender);
 
         $this->assertSame(AddressType::STRUCTURED, $payment->mode);
-        $this->assertSame($byEsrMode->trace, $byAddressType->trace);
         $this->assertSame($byLetter->trace, $byAddressType->trace);
     }
 

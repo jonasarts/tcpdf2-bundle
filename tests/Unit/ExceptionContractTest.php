@@ -101,7 +101,7 @@ final class ExceptionContractTest extends TestCase
         }
 
         // the sweep has to see the throw sites, or it proves nothing
-        $this->assertGreaterThanOrEqual(16, $throws);
+        $this->assertGreaterThanOrEqual(12, $throws);
     }
 
     private function assertEveryThrowCreatesItsException(string $code, string $filename): void

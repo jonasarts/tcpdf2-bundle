@@ -14,14 +14,15 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
 use Closure;
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\CollectsDeprecations;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
+use jonasarts\SwissQrBill\Party\AddressType;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
 
@@ -86,7 +87,11 @@ final class EsrPlacementTest extends TestCase
         $this->assertSame(['A3 P', 'A3 L', 'A4 P', 'A4 L', 'A5 L'], $swept);
     }
 
-    public function testDrawingTheBillOnAPageNarrowerThanItIsDeprecated(): void
+    /**
+     * A page narrower than the bill would cut it off: every entry point rejects it, before
+     * anything is drawn or a page is started.
+     */
+    public function testABillOnAPageNarrowerThanItIsRejected(): void
     {
         $swept = [];
         foreach ($this->pages() as [$format, $orientation, $width]) {
@@ -94,12 +99,21 @@ final class EsrPlacementTest extends TestCase
                 continue;
             }
 
-            $message = sprintf('Since jonasarts/tcpdf2-bundle 8.7: a QR-bill drawn on a page %s mm wide is cut off, it needs 210 mm; this will throw a jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException in 9.0.', $width);
-
             foreach ($this->entryPoints() as $name => $call) {
-                $deprecations = $this->deprecations(fn () => $this->drawn($format, $orientation, $call));
+                $case = sprintf('%s on %s %s', $name, $format, $orientation);
+                $pdf = new TracingTCPDF($orientation, 'mm', $format);
+                $pdf->addPage();
+                $pdf->startTrace();
 
-                $this->assertSame([$message], $deprecations, sprintf('%s on %s %s', $name, $format, $orientation));
+                try {
+                    $call($pdf);
+                    $this->fail($case.' drew the bill');
+                } catch (InvalidArgumentException $e) {
+                    $this->assertSame(sprintf('A QR-bill needs a page 210 mm wide; this one is %s mm wide and would cut it off.', $width), $e->getMessage(), $case);
+                }
+
+                $this->assertSame([], $pdf->trace, $case);
+                $this->assertSame(1, $pdf->getNumPages(), $case);
             }
 
             $swept[] = $format.' '.$orientation;
@@ -157,7 +171,7 @@ final class EsrPlacementTest extends TestCase
     private function entryPoints(): array
     {
         $payment = new EsrPayment(
-            mode: EsrMode::MODE_S,
+            mode: AddressType::STRUCTURED,
             qrIban: 'CH4431999123000889012',
             iban: 'CH5800791123000889012',
             amount: 199700,

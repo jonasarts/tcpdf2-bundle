@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Types\Align;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Types\FontStyle;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Types\VAlign;
@@ -25,14 +24,6 @@ use PHPUnit\Framework\TestCase;
  */
 class EnumTest extends TestCase
 {
-    public function testEsrModeValues(): void
-    {
-        $this->assertSame('S', EsrMode::MODE_S->value);
-        $this->assertSame('K', EsrMode::MODE_K->value);
-        $this->assertSame(EsrMode::MODE_S, EsrMode::from('S'));
-        $this->assertSame(['S', 'K'], array_column(EsrMode::cases(), 'value'));
-    }
-
     public function testAlignValues(): void
     {
         $this->assertSame('L', Align::LEFT->value);

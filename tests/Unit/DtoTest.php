@@ -17,8 +17,8 @@ use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\AddressBoxOptions;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
+use jonasarts\SwissQrBill\Party\AddressType;
 use PHPUnit\Framework\TestCase;
 
 class DtoTest extends TestCase
@@ -64,9 +64,9 @@ class DtoTest extends TestCase
 
     public function testEsrPaymentHoldsValues(): void
     {
-        $payment = new EsrPayment(EsrMode::MODE_S, 'CH44...', 'CH58...', 199700, 'REF', 'subject');
+        $payment = new EsrPayment(AddressType::STRUCTURED, 'CH44...', 'CH58...', 199700, 'REF', 'subject');
 
-        $this->assertSame(EsrMode::MODE_S, $payment->mode);
+        $this->assertSame(AddressType::STRUCTURED, $payment->mode);
         $this->assertSame(199700, $payment->amount);
     }
 
@@ -74,7 +74,7 @@ class DtoTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new EsrPayment(EsrMode::MODE_S, '  ', '');
+        new EsrPayment(AddressType::STRUCTURED, '  ', '');
     }
 
     public function testEsrPaymentRejectsNegativeAmount(): void
@@ -82,7 +82,7 @@ class DtoTest extends TestCase
         $this->expectException(SwissQrBillInvalidArgument::class);
         $this->expectExceptionMessage('The QR-bill amount must not be negative, got -1 centimes.');
 
-        new EsrPayment(EsrMode::MODE_K, 'CH44', 'CH58', -1);
+        new EsrPayment(AddressType::COMBINED, 'CH44', 'CH58', -1);
     }
 
     /**
@@ -94,12 +94,12 @@ class DtoTest extends TestCase
         $this->expectException(SwissQrBillInvalidArgument::class);
         $this->expectExceptionMessage('The QR-bill amount must not exceed 999999999.99, got 100000000000 centimes.');
 
-        new EsrPayment(EsrMode::MODE_K, 'CH44', 'CH58', 99_999_999_999 + 1);
+        new EsrPayment(AddressType::COMBINED, 'CH44', 'CH58', 99_999_999_999 + 1);
     }
 
     public function testEsrPaymentAcceptsTheMaximumAmount(): void
     {
-        $this->assertSame(99_999_999_999, (new EsrPayment(EsrMode::MODE_K, 'CH44', 'CH58', 99_999_999_999))->amount);
+        $this->assertSame(99_999_999_999, (new EsrPayment(AddressType::COMBINED, 'CH44', 'CH58', 99_999_999_999))->amount);
     }
 
     public function testAddressBoxOptionsLegacyArray(): void

@@ -26,11 +26,8 @@ use Traversable;
  * @author Loris Sigrist
  *
  * @implements IteratorAggregate<int, int|float>
- *
- * @final since 8.4.0; extending this class is deprecated, it will be final in 9.0.
- *        Hold a Rect in your own type (composition) instead of extending it.
  */
-class Rect implements IteratorAggregate
+final class Rect implements IteratorAggregate
 {
     public function __construct(public int|float $x = 0, public int|float $y = 0, public int|float $width = 0, public int|float $height = 0)
     {

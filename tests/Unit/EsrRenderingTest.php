@@ -16,11 +16,11 @@ namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
+use jonasarts\SwissQrBill\Party\AddressType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -73,7 +73,7 @@ final class EsrRenderingTest extends TestCase
         $pdf->addPage();
 
         $payment = new EsrPayment(
-            mode: EsrMode::MODE_S,
+            mode: AddressType::STRUCTURED,
             qrIban: 'CH4431999123000889012',
             iban: 'CH5800791123000889012',
         );
@@ -88,23 +88,6 @@ final class EsrRenderingTest extends TestCase
         // the two fill-in fields are placed from a measurement each; measuring must not
         // leave a page behind
         $this->assertSame(1, $pdf->getNumPages());
-    }
-
-    /**
-     * Mode K renders too - it feeds different address lines into the same blocks.
-     */
-    public function testRendersACombinedAddressBillIntoARealPdf(): void
-    {
-        $pdf = TCPDF::createA4();
-
-        $pdf->addEsrPaymentPage(
-            $this->payment(199700, '210000000003139471430009017', EsrMode::MODE_K),
-            Address::combined('Robert Schneider AG', 'Rue du Lac 1268', '2501 Biel', 'CH'),
-            Address::combined('Pia Rutschmann', 'Grosse Marktgasse 28', '9400 Rorschach', 'CH'),
-        );
-
-        $this->assertStringStartsWith('%PDF-', $pdf->getOutPDFString());
-        $this->assertSame(1, $pdf->getNumPages(), 'the page variant starts the bill on its own page');
     }
 
     /**
@@ -206,7 +189,7 @@ final class EsrRenderingTest extends TestCase
 
         PDFHelper::addEsrPayment(
             $pdf,
-            new EsrPayment(mode: EsrMode::MODE_S, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012'),
+            new EsrPayment(mode: AddressType::STRUCTURED, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012'),
             $this->recipient(),
             $this->payer(),
         );
@@ -267,7 +250,7 @@ final class EsrRenderingTest extends TestCase
 
         PDFHelper::addEsrPayment(
             $pdf,
-            new EsrPayment(mode: EsrMode::MODE_S, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012'),
+            new EsrPayment(mode: AddressType::STRUCTURED, qrIban: 'CH4431999123000889012', iban: 'CH5800791123000889012'),
             $this->recipient(),
             // no payer, so both parts carry the fill-in field this test is about
             Address::structured('', null, null, null, null, 'CH'),
@@ -467,7 +450,7 @@ final class EsrRenderingTest extends TestCase
         return $rows;
     }
 
-    private function payment(?int $amount, ?string $reference, EsrMode $mode = EsrMode::MODE_S): EsrPayment
+    private function payment(?int $amount, ?string $reference, AddressType $mode = AddressType::STRUCTURED): EsrPayment
     {
         return new EsrPayment(
             mode: $mode,

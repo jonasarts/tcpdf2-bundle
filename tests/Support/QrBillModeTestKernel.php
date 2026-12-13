@@ -18,9 +18,9 @@ use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * The test kernel with `tcpdf.qr_bill.mode` set to the environment's name: "strict",
- * "lenient", or anything else to see it rejected. The environment "test" leaves the
- * option out.
+ * The test kernel with `tcpdf.qr_bill.mode` set to the environment's name: "strict", or
+ * anything else ("lenient", the 8.x default, included) to see it rejected. The environment
+ * "test" leaves the option out.
  *
  * Using the environment keeps each configuration's container in a cache dir of its own
  * ({@see TestKernel::getCacheDir()}).

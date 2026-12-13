@@ -22,7 +22,7 @@ use Throwable;
  * also extend the matching SPL exception, so existing `catch` blocks for those
  * keep working.
  *
- * Exceptions of `jonasarts/swiss-qr-bill` (`InvalidQrBill` in the strict
+ * Exceptions of `jonasarts/swiss-qr-bill` (`InvalidQrBillException` in the strict
  * QR-bill mode, its `InvalidArgumentException` for an amount out of range or a
  * malformed country code) pass through unchanged: they implement that library's
  * `jonasarts\SwissQrBill\Exception\SwissQrBillException`, not this interface.

@@ -13,8 +13,8 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Dto;
 
-use jonasarts\SwissQrBill\CountryCode;
 use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
+use jonasarts\SwissQrBill\Party\CountryCode;
 
 /**
  * Immutable address value object for the Swiss QR-bill (ESR).

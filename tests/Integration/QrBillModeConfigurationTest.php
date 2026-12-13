@@ -17,21 +17,21 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\QrBillModeTestKernel;
-use jonasarts\SwissQrBill\AddressType;
-use jonasarts\SwissQrBill\Exception\InvalidQrBill;
+use jonasarts\SwissQrBill\Exception\InvalidQrBillException;
 use jonasarts\SwissQrBill\Mode;
+use jonasarts\SwissQrBill\Party\AddressType;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 
 /**
- * The bundle option `tcpdf.qr_bill.mode` reaches the public TCPDF service, and a PDF with
- * a QR-bill is rendered through that service in either mode.
+ * The bundle option `tcpdf.qr_bill.mode` accepts only "strict" since 9.0, the public TCPDF
+ * service is strict whether the option is set or not, and a PDF with a QR-bill is rendered
+ * through that service.
  *
- * Rendering in the booted kernel matters for the lenient default: it raises the silenced
- * deprecation of `jonasarts/swiss-qr-bill` while FrameworkBundle's error handler is
- * installed, and the suite fails on deprecations.
+ * Rendering in the booted kernel matters: a deprecation raised while FrameworkBundle's
+ * error handler is installed would fail the suite.
  */
 final class QrBillModeConfigurationTest extends KernelTestCase
 {
@@ -66,21 +66,34 @@ final class QrBillModeConfigurationTest extends KernelTestCase
      */
     public static function modeProvider(): iterable
     {
-        yield 'not configured: lenient' => ['test', Mode::LENIENT];
-        yield 'lenient' => ['lenient', Mode::LENIENT];
+        yield 'not configured' => ['test', Mode::STRICT];
         yield 'strict' => ['strict', Mode::STRICT];
     }
 
-    public function testAnUnknownModeIsRejected(): void
+    /**
+     * "lenient", the 8.x default, fails the container build since 9.0, as does any other
+     * value but "strict".
+     */
+    #[DataProvider('rejectedModeProvider')]
+    public function testAnyOtherModeIsRejected(string $environment): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('"lax" is not allowed for path "tcpdf.qr_bill.mode"');
+        $this->expectExceptionMessage(sprintf('The value "%s" is not allowed for path "tcpdf.qr_bill.mode". Permissible values: "strict".', $environment));
 
-        self::bootKernel(['environment' => 'lax']);
+        self::bootKernel(['environment' => $environment]);
     }
 
     /**
-     * @param 'lenient'|'strict' $environment
+     * @return iterable<string, array{0: string}>
+     */
+    public static function rejectedModeProvider(): iterable
+    {
+        yield 'lenient' => ['lenient'];
+        yield 'unknown' => ['lax'];
+    }
+
+    /**
+     * @param 'strict'|'test' $environment
      */
     #[DataProvider('renderingProvider')]
     public function testTheServiceRendersAPdfWithAQrBill(string $environment): void
@@ -100,23 +113,23 @@ final class QrBillModeConfigurationTest extends KernelTestCase
      */
     public static function renderingProvider(): iterable
     {
-        yield 'lenient (default)' => ['test'];
+        yield 'not configured' => ['test'];
         yield 'strict' => ['strict'];
     }
 
-    public function testTheStrictServiceRejectsAnInvalidBill(): void
+    public function testTheServiceRejectsAnInvalidBill(): void
     {
-        self::bootKernel(['environment' => 'strict']);
+        self::bootKernel();
 
         $pdf = $this->service();
         $pdf->addPage();
 
         try {
-            // amount 0: an open bill in lenient mode, rejected in strict mode
+            // amount 0: an open bill in the lenient mode of 8.x, rejected since 9.0
             $pdf->addEsrPaymentPage(...$this->bill(0));
             $this->fail('the strict service accepted the bill');
-        } catch (InvalidQrBill $invalidQrBill) {
-            $this->assertSame('amount', $invalidQrBill->violations[0]->code);
+        } catch (InvalidQrBillException $invalidQrBillException) {
+            $this->assertSame('amount', $invalidQrBillException->violations[0]->code);
         }
 
         $this->assertSame(1, $pdf->getNumPages());

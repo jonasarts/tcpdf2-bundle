@@ -15,10 +15,10 @@ namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\MeasuringTCPDF;
+use jonasarts\SwissQrBill\Party\AddressType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -104,7 +104,7 @@ final class EsrLineBreakTest extends TestCase
         PDFHelper::addEsrPayment(
             $pdf,
             new EsrPayment(
-                mode: EsrMode::MODE_S,
+                mode: AddressType::STRUCTURED,
                 qrIban: 'CH4431999123000889012',
                 iban: 'CH5800791123000889012',
                 amount: 199700,

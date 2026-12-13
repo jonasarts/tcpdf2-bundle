@@ -33,7 +33,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\AddressBoxOptions;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
-use jonasarts\SwissQrBill\AddressType;
+use jonasarts\SwissQrBill\Party\AddressType;
 
 $autoload = __DIR__.'/../vendor/autoload.php';
 

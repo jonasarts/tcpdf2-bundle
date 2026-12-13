@@ -18,13 +18,12 @@ use Com\Tecnick\Pdf\Tcpdf as BaseTcpdf;
 use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrBillRenderer;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
-use jonasarts\SwissQrBill\AddressType;
 use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
-use jonasarts\SwissQrBill\Exception\InvalidQrBill;
+use jonasarts\SwissQrBill\Exception\InvalidQrBillException;
 use jonasarts\SwissQrBill\Mode;
+use jonasarts\SwissQrBill\Party\AddressType;
 use Override;
 use ReflectionClass;
 use ReflectionFunction;
@@ -109,7 +108,7 @@ class TCPDF extends BaseTcpdf
     /**
      * How strictly the QR-bill entry points check a bill, see {@see setQrBillMode()}.
      */
-    private Mode $qrBillMode = Mode::LENIENT;
+    private Mode $qrBillMode = Mode::STRICT;
 
     /**
      * The extra allowed paths of the constructor, resolved.
@@ -129,12 +128,12 @@ class TCPDF extends BaseTcpdf
      * @param string        $unit              measurement unit, 'mm' by default
      * @param string        $format            page format name, see {@see FORMATS}
      * @param array<string> $extraAllowedPaths additional trusted directories for local
-     *                                         images, fonts and imported PDFs; one that is
-     *                                         empty or does not resolve is ignored with a
-     *                                         deprecation (it throws in 9.0)
+     *                                         images, fonts and imported PDFs; each must
+     *                                         resolve to an existing path
      * @param bool          $subsetFonts       embed only the glyphs the document actually uses
      *
-     * @throws InvalidArgumentException if $format or $orientation is unknown
+     * @throws InvalidArgumentException if $format or $orientation is unknown, or an extra
+     *                                  allowed path is empty or does not resolve
      */
     public function __construct(
         string $orientation = 'P',
@@ -259,14 +258,15 @@ class TCPDF extends BaseTcpdf
     /**
      * The extra allowed paths, each resolved to its real path.
      *
-     * A path that does not resolve is dropped, as before 8.7, but no longer silently: it
-     * raises a deprecation and throws in 9.0, so a typo shows where it is made and not as the
-     * engine refusing to read a file later. An empty path counts as one that does not
+     * A path that does not resolve is rejected, so a typo shows where it is made and not as
+     * the engine refusing to read a file later. An empty path counts as one that does not
      * resolve: realpath() would turn it into the working directory and open all of it.
      *
      * @param array<string> $extra
      *
      * @return list<string>
+     *
+     * @throws InvalidArgumentException if a path is empty or does not resolve
      */
     private function resolveExtraAllowedPaths(array $extra): array
     {
@@ -274,10 +274,7 @@ class TCPDF extends BaseTcpdf
         foreach ($extra as $path) {
             $real = '' === trim($path) ? false : realpath($path);
             if (false === $real) {
-                // silenced, as Symfony does: it reaches the deprecation log, not the output
-                @trigger_error(sprintf('Since jonasarts/tcpdf2-bundle 8.7: the allowed path "%s" cannot be resolved and is ignored; this will throw a %s in 9.0.', $path, InvalidArgumentException::class), \E_USER_DEPRECATED);
-
-                continue;
+                throw new InvalidArgumentException(sprintf('The allowed path "%s" cannot be resolved.', $path));
             }
 
             $resolved[] = $real;
@@ -593,17 +590,16 @@ class TCPDF extends BaseTcpdf
      * How strictly the QR-bill entry points of this document check a bill, unless a call
      * passes its own `$qrBillMode`.
      *
-     * {@see Mode::STRICT} checks the bill against the QR-bill standard and throws
-     * {@see InvalidQrBill} with every violation, before a page is started or anything is
-     * drawn. {@see Mode::LENIENT} is the behaviour up to 8.5: over-long values are cut,
-     * little is checked. It is the default and deprecated: every lenient bill raises the
-     * (silenced) deprecation of `jonasarts/swiss-qr-bill`, and 9.0 removes it.
+     * Only {@see Mode::STRICT} is supported since 9.0: it checks the bill against the
+     * QR-bill standard and throws {@see InvalidQrBillException} with every violation, before
+     * a page is started or anything is drawn. The lenient mode of 8.x (over-long values cut,
+     * little checked) was removed in 9.0.
      *
-     * The service takes it from the bundle configuration, `tcpdf.qr_bill.mode`.
+     * @throws InvalidArgumentException if $mode is {@see Mode::LENIENT}
      */
     public function setQrBillMode(Mode $mode): void
     {
-        $this->qrBillMode = $mode;
+        $this->qrBillMode = PDFHelper::strictOnly($mode);
     }
 
     /**
@@ -790,16 +786,16 @@ class TCPDF extends BaseTcpdf
     }
 
     /**
-     * @param EsrMode|AddressType|string $mode       the address type: "S" or "K"
-     * @param Mode|null                  $qrBillMode strict or lenient; null for {@see getQrBillMode()}
+     * @param AddressType|string $mode       the address type: "S" ("K" is rejected by the standard)
+     * @param Mode|null          $qrBillMode {@see Mode::STRICT}, or null for {@see getQrBillMode()}
      *
-     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException   if $mode string is not "S" or "K", a country code is not two
-     *                                    characters long or an asset is missing or cannot be drawn
+     * @throws InvalidQrBillException     if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if $mode is not "S" or "K", $qrBillMode is lenient, the page
+     *                                    is narrower than the bill or an asset is missing or cannot be drawn
      * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public function addQrCodeEsrFooter(
-        EsrMode|AddressType|string $mode,
+        AddressType|string $mode,
         string $recipientName,
         ?string $recipientAddress1,
         ?string $recipientAddress2,
@@ -856,25 +852,27 @@ class TCPDF extends BaseTcpdf
             $qrBillMode ?? $this->qrBillMode,
         );
         PDFHelper::checkAssets($this, $prepared);
+        $newPage = $use_optional_page_break && $this->esrBillNeedsNewPage();
+        $this->assertEsrBillFits($newPage);
 
-        if ($use_optional_page_break) {
-            $this->breakPageForEsrBill();
+        if ($newPage) {
+            $this->addPage();
         }
 
         EsrBillRenderer::render($this, ...$prepared);
     }
 
     /**
-     * @param EsrMode|AddressType|string $mode       the address type: "S" or "K"
-     * @param Mode|null                  $qrBillMode strict or lenient; null for {@see getQrBillMode()}
+     * @param AddressType|string $mode       the address type: "S" ("K" is rejected by the standard)
+     * @param Mode|null          $qrBillMode {@see Mode::STRICT}, or null for {@see getQrBillMode()}
      *
-     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException   if $mode string is not "S" or "K", a country code is not two
-     *                                    characters long or an asset is missing or cannot be drawn
+     * @throws InvalidQrBillException     if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if $mode is not "S" or "K", $qrBillMode is lenient, the page
+     *                                    is narrower than the bill or an asset is missing or cannot be drawn
      * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public function addQrCodeEsrPage(
-        EsrMode|AddressType|string $mode,
+        AddressType|string $mode,
         string $recipientName,
         ?string $recipientAddress1,
         ?string $recipientAddress2,
@@ -929,6 +927,7 @@ class TCPDF extends BaseTcpdf
             $qrBillMode ?? $this->qrBillMode,
         );
         PDFHelper::checkAssets($this, $prepared);
+        $this->assertEsrBillFits(true);
 
         $this->addPage();
 
@@ -941,10 +940,11 @@ class TCPDF extends BaseTcpdf
      * Goes straight to `PDFHelper::addEsrPayment()`, which is the DTO rendering path -
      * the value objects are not unpacked into positional arguments on the way.
      *
-     * @param Mode|null $qrBillMode strict or lenient; null for {@see getQrBillMode()}
+     * @param Mode|null $qrBillMode {@see Mode::STRICT}, or null for {@see getQrBillMode()}
      *
-     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException   if an asset is missing or cannot be drawn
+     * @throws InvalidQrBillException     if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if $qrBillMode is lenient, the page is narrower than the bill
+     *                                    or an asset is missing or cannot be drawn
      * @throws SwissQrBillInvalidArgument if the amount is out of range: {@see EsrPayment} checks it
      *                                    when built, but its properties stay writable
      */
@@ -953,9 +953,11 @@ class TCPDF extends BaseTcpdf
         // built and checked first, so a rejected bill leaves the document as it was
         $prepared = PDFHelper::prepareEsrPayment($payment, $recipient, $sender, $qrBillMode ?? $this->qrBillMode);
         PDFHelper::checkAssets($this, $prepared);
+        $newPage = $use_optional_page_break && $this->esrBillNeedsNewPage();
+        $this->assertEsrBillFits($newPage);
 
-        if ($use_optional_page_break) {
-            $this->breakPageForEsrBill();
+        if ($newPage) {
+            $this->addPage();
         }
 
         EsrBillRenderer::render($this, ...$prepared);
@@ -964,10 +966,11 @@ class TCPDF extends BaseTcpdf
     /**
      * Typed, DTO-based variant of {@see addQrCodeEsrPage()}.
      *
-     * @param Mode|null $qrBillMode strict or lenient; null for {@see getQrBillMode()}
+     * @param Mode|null $qrBillMode {@see Mode::STRICT}, or null for {@see getQrBillMode()}
      *
-     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException   if an asset is missing or cannot be drawn
+     * @throws InvalidQrBillException     if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if $qrBillMode is lenient, the page is narrower than the bill
+     *                                    or an asset is missing or cannot be drawn
      * @throws SwissQrBillInvalidArgument if the amount is out of range: {@see EsrPayment} checks it
      *                                    when built, but its properties stay writable
      */
@@ -976,6 +979,7 @@ class TCPDF extends BaseTcpdf
         // built and checked first, so a rejected bill starts no page
         $prepared = PDFHelper::prepareEsrPayment($payment, $recipient, $sender, $qrBillMode ?? $this->qrBillMode);
         PDFHelper::checkAssets($this, $prepared);
+        $this->assertEsrBillFits(true);
 
         $this->addPage();
 
@@ -983,13 +987,32 @@ class TCPDF extends BaseTcpdf
     }
 
     /**
-     * Start a new page when the QR-bill does not fit the current one: it occupies the
-     * bottom 105 mm, plus a little clearance.
+     * Whether the QR-bill needs a new page because the current one is too low for it: it
+     * occupies the bottom 105 mm, plus a little clearance.
      */
-    private function breakPageForEsrBill(): void
+    private function esrBillNeedsNewPage(): bool
     {
-        if ($this->getPageHeight() < EsrLayout::PART_HEIGHT + 5) {
-            $this->addPage();
+        return $this->getPageHeight() < EsrLayout::PART_HEIGHT + 5;
+    }
+
+    /**
+     * Checked before a page is started or anything is drawn, so a rejected bill leaves the
+     * document as it was.
+     *
+     * @param bool $onNewPage whether the bill goes on a new page, which takes the format and
+     *                        orientation given to the constructor
+     *
+     * @throws InvalidArgumentException if that page is narrower than the bill
+     */
+    private function assertEsrBillFits(bool $onNewPage): void
+    {
+        if ($onNewPage) {
+            [$width, $height] = self::FORMATS[$this->defaultFormat];
+            EsrBillRenderer::assertPageWidth('L' === $this->defaultOrientation ? $height : $width);
+
+            return;
         }
+
+        EsrBillRenderer::assertPageWidth($this->getPageWidth());
     }
 }
