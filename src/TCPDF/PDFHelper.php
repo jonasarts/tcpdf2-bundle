@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF;
 
-use InvalidArgumentException;
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\AddressBoxOptions;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
@@ -23,6 +23,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Layout\AddressBoxFormat;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Layout\AddressBoxRenderer;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Types\Rect;
 use jonasarts\SwissQrBill\AddressType;
+use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
 use jonasarts\SwissQrBill\Exception\InvalidQrBill;
 use jonasarts\SwissQrBill\Mode;
 use jonasarts\SwissQrBill\Party;
@@ -151,9 +152,10 @@ abstract class PDFHelper
      * @param Mode|null                  $qrBillMode strict or lenient; null for the document's
      *                                               mode, see {@see TCPDF::setQrBillMode()}
      *
-     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException if $mode is not "S"/"K", a country code is not ISO-3166
-     *                                  alpha-2, the amount is out of range or an asset is missing
+     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if $mode is not "S"/"K", a country code is not two
+     *                                    characters long or an asset is missing
+     * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public static function addQrCodeEsr(
         TCPDF $pdf,
@@ -228,9 +230,10 @@ abstract class PDFHelper
      *
      * @return array{bill: QrBill, scissorsAsset: string, crossAsset: string}
      *
-     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException if $mode is not "S"/"K", a country code is not ISO-3166
-     *                                  alpha-2, the amount is out of range or an asset is missing
+     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if $mode is not "S"/"K", a country code is not two
+     *                                    characters long or an asset is missing
+     * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public static function prepareQrCodeEsr(
         EsrMode|AddressType|string $mode,
@@ -452,7 +455,7 @@ abstract class PDFHelper
      * `jonasarts/swiss-qr-bill`, without any check but the amount range (lenient). Values are
      * expected to be within their field limits already.
      *
-     * @throws InvalidArgumentException if the amount is negative or above 999 999 999.99
+     * @throws SwissQrBillInvalidArgument if the amount is negative or above 999 999 999.99
      */
     public static function getQrDataS(
         string $iban,

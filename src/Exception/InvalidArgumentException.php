@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the TCPDF bundle package.
+ *
+ * (c) Jonas Hauser <symfony@jonasarts.com>
+ *
+ * This source file is subject to the MIT license that is bundled
+ * with this source code in the file LICENSE.
+ */
+
+namespace jonasarts\Bundle\TCPDFBundle\Exception;
+
+/**
+ * An argument the bundle does not accept, e.g. an unknown page format or
+ * orientation, an image it cannot measure, a QR-bill outer border out of range,
+ * an address type other than "S"/"K", a missing asset or an unknown address-box
+ * format.
+ *
+ * Extends the SPL {@see \InvalidArgumentException}, which the bundle threw
+ * before 8.7 (same message), so callers catching that keep working.
+ */
+final class InvalidArgumentException extends \InvalidArgumentException implements TCPDFException
+{
+}

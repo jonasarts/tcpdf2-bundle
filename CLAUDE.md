@@ -100,6 +100,15 @@ accurate, it is the only migration path there is.
   must never become final or `@final`, and its public/protected API is SemVer.
   The sweep in `tests/Unit/FinalityConventionTest.php` fails on any other concrete
   class that is neither final nor `@final`, and on an exception that is.
+- Exceptions: the bundle throws only its own exceptions, all under one base
+  interface (`Exception\TCPDFException extends Throwable`). Each concrete class is
+  `final` and extends the SPL exception it replaces
+  (`Exception\InvalidArgumentException extends \InvalidArgumentException`), so
+  existing `catch` blocks keep working. `tests/Unit/ExceptionContractTest.php` sweeps
+  every `throw new` in `src/`; never throw `\Exception` or a bare SPL exception.
+  Exceptions of `jonasarts/swiss-qr-bill` (`InvalidQrBill`, its
+  `InvalidArgumentException`) pass through unwrapped; document them with
+  `@throws` under the alias `SwissQrBillInvalidArgument`.
 - Public services (the `TCPDF` service) are tested against the real container
   (`self::$kernel->getContainer()`), not `self::getContainer()`, which also
   exposes private services.

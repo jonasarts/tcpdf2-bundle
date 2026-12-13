@@ -15,13 +15,14 @@ namespace jonasarts\Bundle\TCPDFBundle\TCPDF;
 
 use Closure;
 use Com\Tecnick\Pdf\Tcpdf as BaseTcpdf;
-use InvalidArgumentException;
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrBillRenderer;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
 use jonasarts\SwissQrBill\AddressType;
+use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
 use jonasarts\SwissQrBill\Exception\InvalidQrBill;
 use jonasarts\SwissQrBill\Mode;
 use Override;
@@ -736,8 +737,10 @@ class TCPDF extends BaseTcpdf
      * @param EsrMode|AddressType|string $mode       the address type: "S" or "K"
      * @param Mode|null                  $qrBillMode strict or lenient; null for {@see getQrBillMode()}
      *
-     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException if $mode string is not "S" or "K", or if country codes are not ISO-3166 alpha-2
+     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if $mode string is not "S" or "K", a country code is not two
+     *                                    characters long or an asset is missing
+     * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public function addQrCodeEsrFooter(
         EsrMode|AddressType|string $mode,
@@ -808,8 +811,10 @@ class TCPDF extends BaseTcpdf
      * @param EsrMode|AddressType|string $mode       the address type: "S" or "K"
      * @param Mode|null                  $qrBillMode strict or lenient; null for {@see getQrBillMode()}
      *
-     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException if $mode string is not "S" or "K", or if country codes are not ISO-3166 alpha-2
+     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if $mode string is not "S" or "K", a country code is not two
+     *                                    characters long or an asset is missing
+     * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public function addQrCodeEsrPage(
         EsrMode|AddressType|string $mode,

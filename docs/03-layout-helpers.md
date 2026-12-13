@@ -103,8 +103,10 @@ unchanged, including its own country-code check, which only looks at the length.
 
 Every entry point builds and checks the whole bill - mode, country codes, amount and the
 two image assets - before it starts a page or draws anything. A rejected bill throws an
-`InvalidArgumentException` and leaves the document exactly as it was: the page variants
-add no page, the footers do not break to one.
+`InvalidArgumentException` - the bundle's own (mode, country code, asset) or that of
+`jonasarts/swiss-qr-bill` (amount, `Address` country code), see
+[Exceptions](02-basic-usage.md#exceptions) - and leaves the document exactly as it was:
+the page variants add no page, the footers do not break to one.
 
 Typed DTO API, the direct path — `Address` validates the country code, so nothing is
 re-checked downstream:
@@ -298,5 +300,7 @@ to them.
 
 `modulo10()` and `generateESRReferenceNumber()` take digits only (0-9), as a QR
 reference consists of nothing else; any other character - a letter, a space, a dash,
-a trailing newline - throws an `InvalidArgumentException`. The empty reference number
+a trailing newline - throws an `InvalidArgumentException` (`modulo10()` that of
+`jonasarts/swiss-qr-bill`, `generateESRReferenceNumber()` the bundle's own, see
+[Exceptions](02-basic-usage.md#exceptions)). The empty reference number
 is still accepted and padded with zeros.

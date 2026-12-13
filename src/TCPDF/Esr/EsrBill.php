@@ -13,10 +13,10 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
 
-use InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\ReferenceType;
 use jonasarts\SwissQrBill\AddressType;
+use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
 use jonasarts\SwissQrBill\Mode;
 use jonasarts\SwissQrBill\QrBill;
 
@@ -55,7 +55,7 @@ final readonly class EsrBill
     /**
      * @see QrBill::create() - in the lenient mode, which is deprecated there
      *
-     * @throws InvalidArgumentException if the amount is negative or above {@see QrPayload::MAX_AMOUNT}
+     * @throws SwissQrBillInvalidArgument if the amount is negative or above {@see QrPayload::MAX_AMOUNT}
      */
     public static function create(
         EsrMode $mode,

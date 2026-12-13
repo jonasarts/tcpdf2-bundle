@@ -102,6 +102,9 @@ Swiss QR-bill logic:
 - `FinalityConventionTest` — sweeps `src/`: every concrete class is final, marked
   `@final`, or a listed exception (and every listed exception still exists and is
   neither final nor `@final`).
+- `ExceptionContractTest` — sweeps `src/`: every `throw new` throws a class that
+  implements `Exception\TCPDFException`, and every class in `src/Exception/` is final
+  and extends the SPL exception of the same name.
 - `ExtensionPointTest` — `TCPDF` is a documented extension point; the example subclass
   from [Using the bundle](02-basic-usage.md#extending-the-service)
   (`tests/Support/InvoicePdf.php`) renders its own content and the bundle's QR-bill.

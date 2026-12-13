@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Utils;
 
-use InvalidArgumentException;
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\SwissQrBill\Checksum;
+use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
 use jonasarts\SwissQrBill\Format;
 use jonasarts\SwissQrBill\QrReference;
 
@@ -35,7 +36,7 @@ abstract class BankingUtils
      *
      * @deprecated since 8.6, use jonasarts\SwissQrBill\QrReference::generate() or ::isValid(); removed in 9.0
      *
-     * @throws InvalidArgumentException if $number contains anything but the digits 0-9
+     * @throws SwissQrBillInvalidArgument if $number contains anything but the digits 0-9
      */
     public static function modulo10(string $number): int
     {

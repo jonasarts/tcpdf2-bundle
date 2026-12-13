@@ -7,8 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Own exceptions under one base interface,
+  `jonasarts\Bundle\TCPDFBundle\Exception\TCPDFException`: every exception the
+  bundle throws implements it, so one `catch` handles them all. Exceptions of
+  `jonasarts/swiss-qr-bill` pass through unchanged (they implement its
+  `SwissQrBillException`).
+
 ### Changed
 
+- `TCPDF` (page format/orientation, `drawImage()`, `setEsrOuterBorder()`),
+  `PDFHelper` (address type, country code, asset, address-box format),
+  `Dto\EsrPayment` (no account) and the deprecated
+  `Utils\BankingUtils::generateESRReferenceNumber()` throw
+  `Exception\InvalidArgumentException` instead of the SPL
+  `\InvalidArgumentException`. It extends that class (same message), so
+  existing `catch` blocks keep working; only code that compares the exact class
+  (`$e::class === \InvalidArgumentException::class`) notices the change.
 - PHPStan analyses `src` and `tests` on level `max` (was: `src` on level 8).
   The test code is typed accordingly; the positional QR-bill arguments the
   tests spread into the entry points have a shared array shape

@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
-use InvalidArgumentException;
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;

@@ -2,7 +2,7 @@
 
 `PDFHelper::addQrCodeEsr()` renders two fixed images into the Swiss QR-bill and resolves
 them, by default, from **this directory** (override per call via the `$asset_schere` /
-`$asset_kreuz` parameters). The resolver throws `InvalidArgumentException` if a file is
+`$asset_kreuz` parameters). The resolver throws `jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException` if a file is
 missing, so both files below must be present.
 
 Required files (exact names):

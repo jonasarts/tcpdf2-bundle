@@ -147,4 +147,42 @@ Things to know:
 `tests/Support/InvoicePdf.php` is this example, apart from its namespace;
 `ExtensionPointTest` keeps it working.
 
+## Exceptions
+
+The bundle throws only its own exceptions. All of them implement
+`jonasarts\Bundle\TCPDFBundle\Exception\TCPDFException`, so one `catch` handles any
+error of the bundle:
+
+| Exception (`jonasarts\Bundle\TCPDFBundle\Exception\…`) | Extends | Thrown when |
+|---|---|---|
+| `InvalidArgumentException` | `\InvalidArgumentException` | an unknown page format or orientation, an image `drawImage()` cannot measure, a QR-bill outer border outside 5-7 mm, an address type other than "S"/"K", a country code of the positional QR-bill API that is not two characters long, a missing QR-bill asset, an unknown address-box format, or (deprecated `BankingUtils`) a reference input that is not digits or has the wrong length |
+
+The class extends the SPL exception the bundle threw before 8.7 (same message), so
+existing `catch` blocks for it keep working.
+
+The QR-bill rules live in `jonasarts/swiss-qr-bill`, and its exceptions pass through
+unchanged; they implement `jonasarts\SwissQrBill\Exception\SwissQrBillException`, not
+`TCPDFException`:
+
+| Exception (`jonasarts\SwissQrBill\Exception\…`) | Extends | Thrown when |
+|---|---|---|
+| `InvalidArgumentException` | `\InvalidArgumentException` | an amount below 0 or above 999 999 999.99, a country code of `Address` that is not two letters, or (deprecated `BankingUtils::modulo10()`) a non-digit |
+| `InvalidQrBill` | `\InvalidArgumentException` | the strict QR-bill mode rejects the bill ([Layout helpers & DTOs](03-layout-helpers.md)) |
+
+Every one of them extends `\InvalidArgumentException`, so catching that still handles
+all of them:
+
+```php
+use jonasarts\Bundle\TCPDFBundle\Exception\TCPDFException;
+use jonasarts\SwissQrBill\Exception\SwissQrBillException;
+
+try {
+    $pdf->addEsrPaymentFooter($payment, $recipient, $sender);
+} catch (TCPDFException $e) {
+    // the bundle: e.g. a missing asset
+} catch (SwissQrBillException $e) {
+    // the QR-bill library: e.g. a rule of the strict mode
+}
+```
+
 [Return to the index.](index.md)

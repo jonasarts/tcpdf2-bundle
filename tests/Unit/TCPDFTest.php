@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
 use Com\Tecnick\Pdf\Tcpdf as BaseTcpdf;
-use InvalidArgumentException;
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use PHPUnit\Framework\TestCase;
 

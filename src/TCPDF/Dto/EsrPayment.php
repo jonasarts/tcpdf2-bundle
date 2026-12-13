@@ -13,9 +13,10 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Dto;
 
-use InvalidArgumentException;
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\SwissQrBill\AddressType;
+use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
 use jonasarts\SwissQrBill\Payload;
 
 /**
@@ -30,8 +31,8 @@ use jonasarts\SwissQrBill\Payload;
 final class EsrPayment
 {
     /**
-     * @throws InvalidArgumentException if both accounts are empty, or the amount is negative
-     *                                  or above 999 999 999.99
+     * @throws InvalidArgumentException   if both accounts are empty
+     * @throws SwissQrBillInvalidArgument if the amount is negative or above 999 999 999.99
      */
     public function __construct(
         public EsrMode|AddressType $mode,

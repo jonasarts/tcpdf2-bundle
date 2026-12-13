@@ -13,11 +13,12 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
-use InvalidArgumentException;
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\AddressBoxOptions;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
+use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
 use PHPUnit\Framework\TestCase;
 
 class DtoTest extends TestCase
@@ -31,14 +32,14 @@ class DtoTest extends TestCase
 
     public function testAddressRejectsTooLongCountryCode(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(SwissQrBillInvalidArgument::class);
 
         new Address('X', countryCode: 'CHE');
     }
 
     public function testAddressRejectsNonAlphaCountryCode(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(SwissQrBillInvalidArgument::class);
 
         new Address('X', countryCode: 'C1');
     }
@@ -78,7 +79,7 @@ class DtoTest extends TestCase
 
     public function testEsrPaymentRejectsNegativeAmount(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(SwissQrBillInvalidArgument::class);
         $this->expectExceptionMessage('The QR-bill amount must not be negative, got -1 centimes.');
 
         new EsrPayment(EsrMode::MODE_K, 'CH44', 'CH58', -1);
@@ -90,7 +91,7 @@ class DtoTest extends TestCase
      */
     public function testEsrPaymentRejectsAmountAboveTheMaximum(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(SwissQrBillInvalidArgument::class);
         $this->expectExceptionMessage('The QR-bill amount must not exceed 999999999.99, got 100000000000 centimes.');
 
         new EsrPayment(EsrMode::MODE_K, 'CH44', 'CH58', 99_999_999_999 + 1);

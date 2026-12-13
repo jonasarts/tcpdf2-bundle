@@ -13,8 +13,9 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
-use InvalidArgumentException;
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Utils\BankingUtils;
+use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -148,7 +149,7 @@ class BankingUtilsTest extends TestCase
                     try {
                         $call($value);
                         $this->fail(sprintf('%s %s was accepted', $name, json_encode($value)));
-                    } catch (InvalidArgumentException $e) {
+                    } catch (InvalidArgumentException|SwissQrBillInvalidArgument $e) {
                         $this->assertStringContainsString($message, $e->getMessage(), $name.' '.json_encode($value));
                     }
                 }

@@ -13,8 +13,8 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Dto;
 
-use InvalidArgumentException;
 use jonasarts\SwissQrBill\CountryCode;
+use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
 
 /**
  * Immutable address value object for the Swiss QR-bill (ESR).
@@ -32,7 +32,7 @@ final class Address
     public string $countryCode;
 
     /**
-     * @throws InvalidArgumentException if the country code is not two letters
+     * @throws SwissQrBillInvalidArgument if the country code is not two letters
      */
     public function __construct(
         public string $name,

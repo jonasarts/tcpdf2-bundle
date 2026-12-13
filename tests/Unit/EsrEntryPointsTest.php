@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
-use InvalidArgumentException;
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
@@ -23,6 +23,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\EsrArgumentTypes;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
+use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -205,7 +206,7 @@ final class EsrEntryPointsTest extends TestCase
             try {
                 $call($pdf);
                 $this->fail($case.' was accepted');
-            } catch (InvalidArgumentException) {
+            } catch (InvalidArgumentException|SwissQrBillInvalidArgument) {
             }
 
             $this->assertSame(1, $pdf->getNumPages(), $case.': started a page before rejecting');
@@ -292,7 +293,7 @@ final class EsrEntryPointsTest extends TestCase
                     try {
                         $call($pdf, $amount);
                         $this->fail(sprintf('%s accepted the amount %d', $case, $amount));
-                    } catch (InvalidArgumentException $e) {
+                    } catch (SwissQrBillInvalidArgument $e) {
                         $this->assertSame(sprintf($message, $amount), $e->getMessage(), $case);
                     }
 

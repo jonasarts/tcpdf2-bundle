@@ -13,9 +13,9 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
 
-use InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\SwissQrBill\AddressType;
+use jonasarts\SwissQrBill\Exception\InvalidArgumentException as SwissQrBillInvalidArgument;
 use jonasarts\SwissQrBill\Payload;
 
 /**
@@ -42,7 +42,7 @@ abstract class QrPayload
     /**
      * @see Payload::build()
      *
-     * @throws InvalidArgumentException if the amount is negative or above {@see MAX_AMOUNT}
+     * @throws SwissQrBillInvalidArgument if the amount is negative or above {@see MAX_AMOUNT}
      */
     public static function build(
         EsrMode $mode,
@@ -73,7 +73,7 @@ abstract class QrPayload
      *
      * @param int|null $amount in centimes
      *
-     * @throws InvalidArgumentException if the amount is negative or above {@see MAX_AMOUNT}
+     * @throws SwissQrBillInvalidArgument if the amount is negative or above {@see MAX_AMOUNT}
      */
     public static function assertAmount(?int $amount): void
     {
