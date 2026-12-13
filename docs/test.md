@@ -69,7 +69,8 @@ Swiss QR-bill logic:
 
 - `TCPDFTest` — the `TCPDF` / `PDFHelper` drawing behaviour, exercised via
   `tests/Support/RecordingTCPDF` (a recording double that captures the drawing
-  calls), and the deprecation of an extra allowed path that does not resolve.
+  calls), and the extra allowed paths: one that resolves reaches the engine's file
+  sandbox, one that is empty or does not resolve raises a silenced deprecation, once.
 - `AddressBoxTest` / `HeaderFooterTest` — layout helpers, their millimetre coordinates
   and the debug frame.
 - `EsrPartyTest` — field limits, name trimming and the per-mode QR-bill address lines.
@@ -83,8 +84,10 @@ Swiss QR-bill logic:
   stubs the barcode, images and HTML renderer, so it would stay green even if none of them
   worked; this one actually produces a PDF.
 - `EsrEntryPointsTest` — page-break behaviour of the footer/page variants and the
-  validation contracts (mode, country codes, assets that are missing or not images),
-  each rejected before a page is started or anything is drawn.
+  validation contracts (mode, country codes, assets that are missing, not images,
+  outside the allowed paths or not importable), each rejected before a page is started
+  or anything is drawn. The image fixtures are in `tests/fixtures/allowed/` (passed as
+  an extra allowed path) and `tests/fixtures/not-allowed/`.
 - `QrBillModeTest` — the strict QR-bill mode: one rejected bill per violation group
   through every entry point, chosen per call and per document, with nothing drawn and
   no page started; a valid bill drawn the same in both modes; the deprecation the
@@ -103,9 +106,9 @@ Swiss QR-bill logic:
 - `FinalityConventionTest` — sweeps `src/`: every concrete class is final, marked
   `@final`, or a listed exception (and every listed exception still exists and is
   neither final nor `@final`).
-- `ExceptionContractTest` — sweeps `src/`: every `throw new` throws a class that
-  implements `Exception\TCPDFException`, and every class in `src/Exception/` is final
-  and extends the SPL exception of the same name.
+- `ExceptionContractTest` — sweeps `src/`: every `throw` creates its exception in place
+  (`throw new`), with a class that implements `Exception\TCPDFException`, and every
+  exception class is final and extends the SPL exception of the same name.
 - `ExtensionPointTest` — `TCPDF` is a documented extension point; the example subclass
   from [Using the bundle](02-basic-usage.md#extending-the-service)
   (`tests/Support/InvoicePdf.php`) renders its own content and the bundle's QR-bill.

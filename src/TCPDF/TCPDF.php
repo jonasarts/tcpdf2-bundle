@@ -112,6 +112,13 @@ class TCPDF extends BaseTcpdf
     private Mode $qrBillMode = Mode::LENIENT;
 
     /**
+     * The extra allowed paths of the constructor, resolved.
+     *
+     * @var list<string>
+     */
+    private readonly array $extraAllowedPaths;
+
+    /**
      * Font subsetting is off by default because the bundled Helvetica faces are Core fonts:
      * every reader supplies them, nothing is embedded, and subsetting them saves nothing.
      * A document set in an embedded Unicode TTF is the opposite case — the whole font program
@@ -122,9 +129,9 @@ class TCPDF extends BaseTcpdf
      * @param string        $unit              measurement unit, 'mm' by default
      * @param string        $format            page format name, see {@see FORMATS}
      * @param array<string> $extraAllowedPaths additional trusted directories for local
-     *                                         images, fonts and imported PDFs; one that does
-     *                                         not resolve is ignored with a deprecation (it
-     *                                         throws in 9.0)
+     *                                         images, fonts and imported PDFs; one that is
+     *                                         empty or does not resolve is ignored with a
+     *                                         deprecation (it throws in 9.0)
      * @param bool          $subsetFonts       embed only the glyphs the document actually uses
      *
      * @throws InvalidArgumentException if $format or $orientation is unknown
@@ -133,8 +140,7 @@ class TCPDF extends BaseTcpdf
         string $orientation = 'P',
         string $unit = 'mm',
         string $format = 'A4',
-        /** @var array<string> */
-        private readonly array $extraAllowedPaths = [],
+        array $extraAllowedPaths = [],
         bool $subsetFonts = false,
     ) {
         $orientation = strtoupper($orientation);
@@ -152,6 +158,10 @@ class TCPDF extends BaseTcpdf
 
         $this->registerFontPath();
 
+        // resolved once: the probe of measureHtmlHeight() gets the result, not the raw
+        // input, so a bad path is reported here, where it is passed, and only once
+        $this->extraAllowedPaths = $this->resolveExtraAllowedPaths($extraAllowedPaths);
+
         // The flag has to reach the parent constructor: it builds the font stack from it, so
         // setting the inherited property afterwards is too late and silently does nothing.
         // __construct($unit, $isunicode, $subsetfont, $compress, $mode, $objEncrypt, $fileOptions, $cache)
@@ -162,7 +172,7 @@ class TCPDF extends BaseTcpdf
             true,
             '',
             null,
-            ['allowedPaths' => $this->buildAllowedPaths($extraAllowedPaths)],
+            ['allowedPaths' => $this->buildAllowedPaths()],
         );
 
         // must not read $this->currentFont here - it is only initialised by setFont() itself
@@ -222,15 +232,11 @@ class TCPDF extends BaseTcpdf
      * Passing `allowedPaths` replaces the engine defaults rather than extending them, so the
      * upstream `vendor/tecnickcom/` tree and the system temp directory are re-added here.
      *
-     * An extra path that does not resolve is dropped, as before 8.7, but no longer silently:
-     * it raises a deprecation and throws in 9.0, so a typo shows where it is made and not as
-     * the engine refusing to read a file later.
+     * The extra paths are added as {@see resolveExtraAllowedPaths()} resolved them.
      *
-     * @param array<string> $extra
-     *
-     * @return array<string>
+     * @return list<string>
      */
-    private function buildAllowedPaths(array $extra = []): array
+    private function buildAllowedPaths(): array
     {
         $paths = [
             sys_get_temp_dir(),
@@ -247,8 +253,26 @@ class TCPDF extends BaseTcpdf
             }
         }
 
+        return array_values(array_unique([...$resolved, ...$this->extraAllowedPaths]));
+    }
+
+    /**
+     * The extra allowed paths, each resolved to its real path.
+     *
+     * A path that does not resolve is dropped, as before 8.7, but no longer silently: it
+     * raises a deprecation and throws in 9.0, so a typo shows where it is made and not as the
+     * engine refusing to read a file later. An empty path counts as one that does not
+     * resolve: realpath() would turn it into the working directory and open all of it.
+     *
+     * @param array<string> $extra
+     *
+     * @return list<string>
+     */
+    private function resolveExtraAllowedPaths(array $extra): array
+    {
+        $resolved = [];
         foreach ($extra as $path) {
-            $real = realpath($path);
+            $real = '' === trim($path) ? false : realpath($path);
             if (false === $real) {
                 // silenced, as Symfony does: it reaches the deprecation log, not the output
                 @trigger_error(sprintf('Since jonasarts/tcpdf2-bundle 8.7: the allowed path "%s" cannot be resolved and is ignored; this will throw a %s in 9.0.', $path, InvalidArgumentException::class), \E_USER_DEPRECATED);
@@ -259,7 +283,7 @@ class TCPDF extends BaseTcpdf
             $resolved[] = $real;
         }
 
-        return array_values(array_unique($resolved));
+        return $resolved;
     }
 
     // endregion
@@ -494,7 +518,10 @@ class TCPDF extends BaseTcpdf
     /**
      * Place an image. Omitting the height keeps the source aspect ratio.
      *
-     * @throws InvalidArgumentException if the file cannot be read or measured
+     * @throws InvalidArgumentException         if the height is omitted and the file cannot be measured
+     * @throws \Com\Tecnick\Pdf\Image\Exception if the engine cannot read the file (it is outside
+     *                                          the allowed paths) or import it; passed through
+     * @throws \Com\Tecnick\File\Exception      if reading the file fails; passed through
      */
     public function drawImage(string $file, float $x, float $y, float $width, ?float $height = null): void
     {
@@ -768,7 +795,7 @@ class TCPDF extends BaseTcpdf
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException   if $mode string is not "S" or "K", a country code is not two
-     *                                    characters long or an asset is missing or not an image
+     *                                    characters long or an asset is missing or cannot be drawn
      * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public function addQrCodeEsrFooter(
@@ -828,6 +855,7 @@ class TCPDF extends BaseTcpdf
             $asset_kreuz,
             $qrBillMode ?? $this->qrBillMode,
         );
+        PDFHelper::checkAssets($this, $prepared);
 
         if ($use_optional_page_break) {
             $this->breakPageForEsrBill();
@@ -842,7 +870,7 @@ class TCPDF extends BaseTcpdf
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException   if $mode string is not "S" or "K", a country code is not two
-     *                                    characters long or an asset is missing or not an image
+     *                                    characters long or an asset is missing or cannot be drawn
      * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public function addQrCodeEsrPage(
@@ -900,6 +928,7 @@ class TCPDF extends BaseTcpdf
             $asset_kreuz,
             $qrBillMode ?? $this->qrBillMode,
         );
+        PDFHelper::checkAssets($this, $prepared);
 
         $this->addPage();
 
@@ -915,7 +944,7 @@ class TCPDF extends BaseTcpdf
      * @param Mode|null $qrBillMode strict or lenient; null for {@see getQrBillMode()}
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException   if an asset is missing or not an image
+     * @throws InvalidArgumentException   if an asset is missing or cannot be drawn
      * @throws SwissQrBillInvalidArgument if the amount is out of range: {@see EsrPayment} checks it
      *                                    when built, but its properties stay writable
      */
@@ -923,6 +952,7 @@ class TCPDF extends BaseTcpdf
     {
         // built and checked first, so a rejected bill leaves the document as it was
         $prepared = PDFHelper::prepareEsrPayment($payment, $recipient, $sender, $qrBillMode ?? $this->qrBillMode);
+        PDFHelper::checkAssets($this, $prepared);
 
         if ($use_optional_page_break) {
             $this->breakPageForEsrBill();
@@ -937,7 +967,7 @@ class TCPDF extends BaseTcpdf
      * @param Mode|null $qrBillMode strict or lenient; null for {@see getQrBillMode()}
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException   if an asset is missing or not an image
+     * @throws InvalidArgumentException   if an asset is missing or cannot be drawn
      * @throws SwissQrBillInvalidArgument if the amount is out of range: {@see EsrPayment} checks it
      *                                    when built, but its properties stay writable
      */
@@ -945,6 +975,7 @@ class TCPDF extends BaseTcpdf
     {
         // built and checked first, so a rejected bill starts no page
         $prepared = PDFHelper::prepareEsrPayment($payment, $recipient, $sender, $qrBillMode ?? $this->qrBillMode);
+        PDFHelper::checkAssets($this, $prepared);
 
         $this->addPage();
 

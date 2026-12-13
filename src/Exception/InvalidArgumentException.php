@@ -16,8 +16,8 @@ namespace jonasarts\Bundle\TCPDFBundle\Exception;
 /**
  * An argument the bundle does not accept, e.g. an unknown page format or
  * orientation, an image it cannot measure, a QR-bill outer border out of range,
- * an address type other than "S"/"K", a missing asset or an unknown address-box
- * format.
+ * an address type other than "S"/"K", a QR-bill asset that is missing or that the
+ * document cannot draw, or an unknown address-box format.
  *
  * Extends the SPL {@see \InvalidArgumentException}, which the bundle threw
  * before 8.7 (same message), so callers catching that keep working.

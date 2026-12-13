@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF;
 
+use Exception;
 use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\AddressBoxOptions;
@@ -154,7 +155,7 @@ abstract class PDFHelper
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException   if $mode is not "S"/"K", a country code is not two
-     *                                    characters long or an asset is missing or not an image
+     *                                    characters long or an asset is missing or cannot be drawn
      * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public static function addQrCodeEsr(
@@ -185,7 +186,7 @@ abstract class PDFHelper
         ?string $asset_kreuz = null,
         ?Mode $qrBillMode = null,
     ): void {
-        EsrBillRenderer::render($pdf, ...self::prepareQrCodeEsr(
+        $prepared = self::prepareQrCodeEsr(
             $mode,
             $recipientName,
             $recipientAddress1,
@@ -211,15 +212,19 @@ abstract class PDFHelper
             $asset_schere,
             $asset_kreuz,
             $qrBillMode ?? $pdf->getQrBillMode(),
-        ));
+        );
+        self::checkAssets($pdf, $prepared);
+
+        EsrBillRenderer::render($pdf, ...$prepared);
     }
 
     /**
      * Build and check the bill {@see addQrCodeEsr()} draws, and resolve its assets - without
      * drawing anything.
      *
-     * Everything that can reject the bill happens here, so a caller that starts a page for it
-     * can do so afterwards and leave the document untouched when the bill is rejected.
+     * Everything that can reject the bill happens here or in {@see checkAssets()}, which needs
+     * the document, so a caller that starts a page for it can do so afterwards and leave the
+     * document untouched when the bill is rejected.
      *
      * The lenient mode cuts over-long values and checks only the length of the country codes
      * and the amount range, as 8.5 did. The strict mode takes every value as given and lets
@@ -232,7 +237,7 @@ abstract class PDFHelper
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException   if $mode is not "S"/"K", a country code is not two
-     *                                    characters long or an asset is missing or not an image
+     *                                    characters long or an asset is missing
      * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public static function prepareQrCodeEsr(
@@ -295,13 +300,16 @@ abstract class PDFHelper
      *                              {@see TCPDF::setQrBillMode()}
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException   if an asset is missing or not an image
+     * @throws InvalidArgumentException   if an asset is missing or cannot be drawn
      * @throws SwissQrBillInvalidArgument if the amount is out of range: {@see EsrPayment} checks it
      *                                    when built, but its properties stay writable
      */
     public static function addEsrPayment(TCPDF $pdf, EsrPayment $payment, Address $recipient, Address $sender, ?Mode $qrBillMode = null): void
     {
-        EsrBillRenderer::render($pdf, ...self::prepareEsrPayment($payment, $recipient, $sender, $qrBillMode ?? $pdf->getQrBillMode()));
+        $prepared = self::prepareEsrPayment($payment, $recipient, $sender, $qrBillMode ?? $pdf->getQrBillMode());
+        self::checkAssets($pdf, $prepared);
+
+        EsrBillRenderer::render($pdf, ...$prepared);
     }
 
     /**
@@ -313,7 +321,7 @@ abstract class PDFHelper
      * @return array{bill: QrBill, scissorsAsset: string, crossAsset: string}
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException   if an asset is missing or not an image
+     * @throws InvalidArgumentException   if an asset is missing
      * @throws SwissQrBillInvalidArgument if the amount is out of range: {@see EsrPayment} checks it
      *                                    when built, but its properties stay writable
      */
@@ -378,7 +386,7 @@ abstract class PDFHelper
      *
      * @return array{bill: QrBill, scissorsAsset: string, crossAsset: string}
      *
-     * @throws InvalidArgumentException if an asset is missing or not an image
+     * @throws InvalidArgumentException if an asset is missing
      */
     private static function prepared(QrBill $bill, ?string $assetSchere, ?string $assetKreuz): array
     {
@@ -438,10 +446,9 @@ abstract class PDFHelper
     /**
      * Resolve a bundled image asset, allowing the caller to override the path.
      *
-     * Checked as an image here, before the bill starts a page or draws anything: the renderer
-     * would otherwise reject it half-way, after the footer's page break and the first lines.
+     * Whether the document can draw it is checked by {@see checkAssets()}.
      *
-     * @throws InvalidArgumentException if the resolved file does not exist or is not an image
+     * @throws InvalidArgumentException if the resolved file does not exist
      */
     private static function resolveAsset(?string $override, string $defaultFilename): string
     {
@@ -452,12 +459,39 @@ abstract class PDFHelper
             throw new InvalidArgumentException(sprintf('TCPDF asset not found: "%s"', $path));
         }
 
-        // the dimensions are what drawImage() reads first, and what the engine needs to embed it
-        if (false === @getimagesize($path)) {
-            throw new InvalidArgumentException(sprintf('TCPDF asset is not an image: "%s"', $path));
-        }
-
         return $path;
+    }
+
+    /**
+     * Check that $pdf can draw both assets of a prepared bill, before the bill starts a page
+     * or draws anything: the renderer would otherwise reject an asset half-way, after the
+     * page was started and the first lines were drawn.
+     *
+     * The check is the one {@see TCPDF::drawImage()} runs: the engine of $pdf reads the file
+     * through the document's file sandbox (its allowed paths) and imports it as an image.
+     * It runs on a copy of the document's image store, so the document stays as it was,
+     * whether the assets pass or not.
+     *
+     * @internal
+     *
+     * @param array{bill: QrBill, scissorsAsset: string, crossAsset: string} $prepared
+     *
+     * @throws InvalidArgumentException if the engine cannot read an asset or import it as an image
+     */
+    public static function checkAssets(TCPDF $pdf, array $prepared): void
+    {
+        $images = clone $pdf->image;
+
+        foreach ([$prepared['scissorsAsset'], $prepared['crossAsset']] as $asset) {
+            try {
+                // the arguments TCPDF::drawImage() passes
+                $images->add($asset, null, null, false, 100, true, []);
+            } catch (Exception $e) {
+                // the engine's Com\Tecnick\Pdf\Image\Exception or Com\Tecnick\File\Exception;
+                // they share no base but \Exception, and their packages are not required here
+                throw new InvalidArgumentException(sprintf('TCPDF asset cannot be drawn: "%s" (%s)', $asset, $e->getMessage()), 0, $e);
+            }
+        }
     }
 
     /**

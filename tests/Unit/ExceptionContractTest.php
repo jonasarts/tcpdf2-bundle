@@ -19,6 +19,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
 use SplFileInfo;
+use Throwable;
 
 /**
  * Exception convention (CLAUDE.md): the bundle throws only its own exceptions,
@@ -32,18 +33,19 @@ final class ExceptionContractTest extends TestCase
     private const SRC = __DIR__.'/../../src';
 
     /**
-     * Swept over src/Exception/: every class is final, implements the base
-     * interface and extends the SPL exception of the same short name, so a
-     * `catch` for the SPL exception the bundle threw before keeps working.
+     * Swept over every class in src/: each exception is final, implements the base
+     * interface and extends the SPL exception of the same short name, so a `catch`
+     * for the SPL exception the bundle threw before keeps working.
      */
     public function testEveryOwnExceptionIsFinalAndExtendsItsSplException(): void
     {
         $classes = 0;
 
-        foreach (glob(self::SRC.'/Exception/*.php') ?: [] as $file) {
-            $class = 'jonasarts\Bundle\TCPDFBundle\Exception\\'.basename($file, '.php');
-            if (!class_exists($class)) {
-                continue; // the base interface
+        foreach ($this->sourceFiles() as $file) {
+            // PSR-4: jonasarts\Bundle\TCPDFBundle\ => src/
+            $class = 'jonasarts\Bundle\TCPDFBundle\\'.str_replace('/', '\\', substr($file->getPathname(), \strlen(self::SRC) + 1, -4));
+            if (!class_exists($class) || !is_subclass_of($class, Throwable::class)) {
+                continue; // not a class, or not an exception
             }
 
             $reflection = new ReflectionClass($class);
@@ -53,25 +55,27 @@ final class ExceptionContractTest extends TestCase
             ++$classes;
         }
 
-        $this->assertSame(1, $classes);
+        // the sweep has to see the exceptions, or it proves nothing
+        $this->assertGreaterThanOrEqual(1, $classes);
     }
 
     /**
-     * Swept over every PHP file in src/: each class thrown resolves, through the
-     * file's imports, to a class that implements the base interface. A thrown
-     * SPL exception, or \Exception itself, fails here.
+     * Swept over every PHP file in src/: each `throw` creates its exception in place
+     * (`throw new`), and the class it creates resolves, through the file's imports, to
+     * a class that implements the base interface. A thrown SPL exception, or
+     * \Exception itself, fails here.
+     *
+     * In place, because the class of a thrown variable or of a factory's result cannot
+     * be read from the code; so that case is ruled out rather than left unchecked.
      */
     public function testEveryThrownExceptionImplementsTheBaseInterface(): void
     {
         $throws = 0;
 
-        /** @var SplFileInfo $file */
-        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(self::SRC, RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
-            if ('php' !== $file->getExtension()) {
-                continue;
-            }
-
+        foreach ($this->sourceFiles() as $file) {
             $code = (string) file_get_contents($file->getPathname());
+            $this->assertEveryThrowCreatesItsException($code, $file->getFilename());
+
             preg_match('/^namespace\s+([^;]+);/m', $code, $namespace);
             preg_match_all('/^use\s+([^;\s]+)(?:\s+as\s+(\w+))?;/m', $code, $uses, \PREG_SET_ORDER);
             preg_match_all('/\bthrow\s+new\s+(\\\\?[\w\\\\]+)/', $code, $thrown);
@@ -98,5 +102,37 @@ final class ExceptionContractTest extends TestCase
 
         // the sweep has to see the throw sites, or it proves nothing
         $this->assertGreaterThanOrEqual(16, $throws);
+    }
+
+    private function assertEveryThrowCreatesItsException(string $code, string $filename): void
+    {
+        $tokens = array_values(array_filter(
+            token_get_all($code),
+            static fn (array|string $token): bool => !\is_array($token) || !\in_array($token[0], [\T_WHITESPACE, \T_COMMENT, \T_DOC_COMMENT], true),
+        ));
+
+        foreach ($tokens as $i => $token) {
+            if (\is_array($token) && \T_THROW === $token[0]) {
+                $next = $tokens[$i + 1] ?? null;
+                $this->assertTrue(\is_array($next) && \T_NEW === $next[0], sprintf('%s:%d throws an exception it does not create in place', $filename, $token[2]));
+            }
+        }
+    }
+
+    /**
+     * @return list<SplFileInfo>
+     */
+    private function sourceFiles(): array
+    {
+        $files = [];
+
+        /** @var SplFileInfo $file */
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(self::SRC, RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
+            if ('php' === $file->getExtension()) {
+                $files[] = $file;
+            }
+        }
+
+        return $files;
     }
 }

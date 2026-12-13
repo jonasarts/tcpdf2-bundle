@@ -151,36 +151,50 @@ final class EsrEntryPointsTest extends TestCase
     }
 
     /**
-     * A bill the document methods reject leaves the document exactly as it was: no page
+     * A bill the entry points reject leaves the document exactly as it was: no page
      * started, nothing drawn - whatever the reason, and whether the method starts a page
-     * of its own (the page variants) or may break to one (the footers, on a page the bill
-     * does not fit).
+     * of its own (the page variants), may break to one (the footers, on a page the bill
+     * does not fit) or draws on the current page (the static helpers).
      *
      * The typed variants get mode, country codes and amount checked by their value
-     * objects already; what is left to reject there is a missing asset.
+     * objects already; what is left to reject there is an asset. An asset is rejected
+     * when the document could not draw it: missing, not an image, outside the document's
+     * allowed paths, or an image the engine cannot import.
      */
     public function testARejectedBillLeavesTheDocumentAsItWas(): void
     {
+        $allowed = \dirname(__DIR__).'/fixtures/allowed';
+        $notAllowed = \dirname(__DIR__).'/fixtures/not-allowed/ch-kreuz.png';
+        $truncated = $allowed.'/truncated.png';
+        $text = $allowed.'/not-an-image.txt';
+        $cannotBeDrawn = static fn (string $path, string $reason): string => sprintf('TCPDF asset cannot be drawn: "%s" (%s', $path, $reason);
+
+        // reason => [scissors path, cross path, expected message prefix]
+        $assetRejections = [
+            'missing scissors asset' => ['/nowhere/schere.png', null, 'TCPDF asset not found: "/nowhere/schere.png"'],
+            'missing cross asset' => [null, '/nowhere/ch-kreuz.png', 'TCPDF asset not found: "/nowhere/ch-kreuz.png"'],
+            'scissors asset is not an image' => [$text, null, $cannotBeDrawn($text, 'Invalid image format')],
+            'cross asset is not an image' => [null, $text, $cannotBeDrawn($text, 'Invalid image format')],
+            'scissors asset outside the allowed paths' => [$notAllowed, null, $cannotBeDrawn($notAllowed, 'Unable to read image file')],
+            'cross asset outside the allowed paths' => [null, $notAllowed, $cannotBeDrawn($notAllowed, 'Unable to read image file')],
+            'scissors asset the engine cannot import' => [$truncated, null, $cannotBeDrawn($truncated, 'Invalid PNG image')],
+            'cross asset the engine cannot import' => [null, $truncated, $cannotBeDrawn($truncated, 'Invalid PNG image')],
+        ];
+
+        // reason => [positional override, expected exception, expected message prefix]
         $positionalRejections = [
-            'invalid mode' => ['mode' => 'X'],
-            'recipient country code too long' => ['recipientCountryCode' => 'CHE'],
-            'sender country code too short' => ['senderCountryCode' => 'C'],
-            'negative amount' => ['amount' => -1],
-            'missing scissors asset' => ['asset_schere' => '/nowhere/schere.png'],
-            'missing cross asset' => ['asset_kreuz' => '/nowhere/ch-kreuz.png'],
-            'scissors asset is not an image' => ['asset_schere' => __FILE__],
-            'cross asset is not an image' => ['asset_kreuz' => __FILE__],
+            'invalid mode' => [['mode' => 'X'], InvalidArgumentException::class, 'Invalid ESR mode "X"'],
+            'recipient country code too long' => [['recipientCountryCode' => 'CHE'], InvalidArgumentException::class, 'recipient country code is not iso_3166_alpha2'],
+            'sender country code too short' => [['senderCountryCode' => 'C'], InvalidArgumentException::class, 'not enough sender country code data'],
+            'negative amount' => [['amount' => -1], SwissQrBillInvalidArgument::class, 'The QR-bill amount must not be negative'],
         ];
-        $typedRejections = [
-            'missing scissors asset' => ['assetSchere' => '/nowhere/schere.png'],
-            'missing cross asset' => ['assetKreuz' => '/nowhere/ch-kreuz.png'],
-            'scissors asset is not an image' => ['assetSchere' => __FILE__],
-            'cross asset is not an image' => ['assetKreuz' => __FILE__],
-        ];
+        foreach ($assetRejections as $reason => [$schere, $kreuz, $message]) {
+            $positionalRejections[$reason] = [array_filter(['asset_schere' => $schere, 'asset_kreuz' => $kreuz]), InvalidArgumentException::class, $message];
+        }
 
         $recipient = Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
         $payer = Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH');
-        $payment = static fn (?string $assetSchere = null, ?string $assetKreuz = null): EsrPayment => new EsrPayment(
+        $payment = static fn (?string $assetSchere, ?string $assetKreuz): EsrPayment => new EsrPayment(
             mode: EsrMode::MODE_S,
             qrIban: 'CH4431999123000889012',
             iban: 'CH5800791123000889012',
@@ -190,27 +204,34 @@ final class EsrEntryPointsTest extends TestCase
             assetKreuz: $assetKreuz,
         );
 
+        // case => [call, expected exception, expected message prefix]
         $cases = [];
-        foreach ($positionalRejections as $reason => $override) {
-            $cases['addQrCodeEsrFooter(), '.$reason] = fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrFooter(...[...$this->arguments(), ...$override]);
-            $cases['addQrCodeEsrPage(), '.$reason] = fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrPage(...[...$this->arguments(), ...$override]);
+        foreach ($positionalRejections as $reason => [$override, $exception, $message]) {
+            $arguments = [...$this->arguments(), ...$override];
+            $cases['addQrCodeEsrFooter(), '.$reason] = [static fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrFooter(...$arguments), $exception, $message];
+            $cases['addQrCodeEsrPage(), '.$reason] = [static fn (TracingTCPDF $pdf) => $pdf->addQrCodeEsrPage(...$arguments), $exception, $message];
+            $cases['PDFHelper::addQrCodeEsr(), '.$reason] = [static fn (TracingTCPDF $pdf) => PDFHelper::addQrCodeEsr($pdf, ...$arguments), $exception, $message];
         }
 
-        foreach ($typedRejections as $reason => $override) {
-            $cases['addEsrPaymentFooter(), '.$reason] = static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentFooter($payment(...$override), $recipient, $payer);
-            $cases['addEsrPaymentPage(), '.$reason] = static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentPage($payment(...$override), $recipient, $payer);
+        foreach ($assetRejections as $reason => [$schere, $kreuz, $message]) {
+            $cases['addEsrPaymentFooter(), '.$reason] = [static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentFooter($payment($schere, $kreuz), $recipient, $payer), InvalidArgumentException::class, $message];
+            $cases['addEsrPaymentPage(), '.$reason] = [static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentPage($payment($schere, $kreuz), $recipient, $payer), InvalidArgumentException::class, $message];
+            $cases['PDFHelper::addEsrPayment(), '.$reason] = [static fn (TracingTCPDF $pdf) => PDFHelper::addEsrPayment($pdf, $payment($schere, $kreuz), $recipient, $payer), InvalidArgumentException::class, $message];
         }
 
-        foreach ($cases as $case => $call) {
-            // A6 landscape: the bill does not fit, so the footers would break to a new page
-            $pdf = new TracingTCPDF('L', 'mm', 'A6');
+        foreach ($cases as $case => [$call, $exception, $message]) {
+            // A6 landscape: the bill does not fit, so the footers would break to a new page;
+            // the truncated image lies in an allowed path, so the engine itself rejects it
+            $pdf = new TracingTCPDF('L', 'mm', 'A6', [$allowed]);
             $pdf->addPage();
             $pdf->startTrace();
 
             try {
                 $call($pdf);
                 $this->fail($case.' was accepted');
-            } catch (InvalidArgumentException|SwissQrBillInvalidArgument) {
+            } catch (InvalidArgumentException|SwissQrBillInvalidArgument $e) {
+                $this->assertSame($exception, $e::class, $case);
+                $this->assertStringStartsWith($message, $e->getMessage(), $case);
             }
 
             $this->assertSame(1, $pdf->getNumPages(), $case.': started a page before rejecting');

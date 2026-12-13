@@ -155,7 +155,7 @@ error of the bundle:
 
 | Exception (`jonasarts\Bundle\TCPDFBundle\Exception\…`) | Extends | Thrown when |
 |---|---|---|
-| `InvalidArgumentException` | `\InvalidArgumentException` | an unknown page format or orientation, an image `drawImage()` cannot measure, a QR-bill outer border outside 5-7 mm, an address type other than "S"/"K", a country code of the positional QR-bill API that is not two characters long, a QR-bill asset that is missing or not an image, an unknown address-box format, or (deprecated `BankingUtils`) a reference input that is not digits or has the wrong length |
+| `InvalidArgumentException` | `\InvalidArgumentException` | an unknown page format or orientation, an image `drawImage()` cannot measure, a QR-bill outer border outside 5-7 mm, an address type other than "S"/"K", a country code of the positional QR-bill API that is not two characters long, a QR-bill asset that is missing or that the document cannot draw (outside its allowed paths, or not an image the engine can import), an unknown address-box format, or (deprecated `BankingUtils`) a reference input that is not digits or has the wrong length |
 
 The class extends the SPL exception the bundle threw before 8.7 (same message), so
 existing `catch` blocks for it keep working.
@@ -191,9 +191,11 @@ try {
   and maps nothing to HTTP; an exception reaches your code as thrown. Which status code
   a rejected bill gets is your controller's decision.
 - **Checked before anything is drawn.** The QR-bill entry points check the whole bill -
-  address type, country codes, amount, and that both assets exist and are images -
-  before they start a page or draw anything, so a rejected bill leaves the document as
-  it was. The same holds for the strict mode's `InvalidQrBill`.
+  address type, country codes, amount, and that the document can draw both assets
+  (the engine reads them through its allowed paths and imports them, as `drawImage()`
+  will) - before they start a page or draw anything, so a rejected bill leaves the
+  document as it was. An asset the engine refuses arrives as the bundle's
+  `InvalidArgumentException`, with the engine's exception as its previous one. The same holds for the strict mode's `InvalidQrBill`.
 - **Engine exceptions pass through.** `TCPDF` extends `Com\Tecnick\Pdf\Tcpdf`, so the
   whole engine API is the service's API, and the engine's exceptions reach you
   unchanged: tc-lib-pdf has one `Exception` class per component

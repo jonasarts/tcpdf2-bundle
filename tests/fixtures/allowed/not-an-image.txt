@@ -1,0 +1,1 @@
+Not an image: the QR-bill asset check must reject this file.

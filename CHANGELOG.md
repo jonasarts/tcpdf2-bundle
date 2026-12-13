@@ -38,19 +38,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 
-- An extra allowed path (`TCPDF` constructor, `$extraAllowedPaths`) that does
-  not resolve is still ignored, but raises a silenced `E_USER_DEPRECATED`; it
-  throws `Exception\InvalidArgumentException` in 9.0.
+- An extra allowed path (`TCPDF` constructor, `$extraAllowedPaths`) that is
+  empty or does not resolve is still ignored, but raises a silenced
+  `E_USER_DEPRECATED`, once, where the document is built; it throws
+  `Exception\InvalidArgumentException` in 9.0.
 
 ### Fixed
 
-- A QR-bill asset that exists but is not an image (`asset_schere` /
-  `asset_kreuz`, `EsrPayment::$assetSchere` / `$assetKreuz`) is rejected before
-  the bill starts a page or draws anything, with
-  `Exception\InvalidArgumentException` ("TCPDF asset is not an image"). The
-  footers used to break to a new page and draw the separators first; the
-  scissors then failed with the bundle's exception, the cross with the
+- A QR-bill asset (`asset_schere` / `asset_kreuz`, `EsrPayment::$assetSchere` /
+  `$assetKreuz`) that exists but that the document cannot draw - not an image,
+  outside the document's allowed paths, or an image the engine cannot import -
+  is rejected before the bill starts a page or draws anything, with
+  `Exception\InvalidArgumentException` ("TCPDF asset cannot be drawn"; the
+  engine's exception is its previous one). The check is the engine's own import,
+  run on a copy of the document's image store. The page variants used to start
+  their page and the footers to draw the separators first; the scissors then
+  failed with the bundle's exception or the engine's, the cross with the
   engine's `Com\Tecnick\Pdf\Image\Exception`.
+- An empty extra allowed path (`''`, or blank) no longer opens the working
+  directory to the engine's file sandbox (`realpath('')` is the working
+  directory); it is ignored like a path that does not resolve, with the same
+  deprecation.
 - Test double `TracingTCPDF::setFont()` named the parent's private
   `DEFAULT_FONT_*` constants as defaults, which fails as soon as a default is
   used; it repeats the values now.
