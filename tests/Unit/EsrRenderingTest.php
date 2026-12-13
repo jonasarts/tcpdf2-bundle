@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -47,7 +47,7 @@ final class EsrRenderingTest extends TestCase
      * The QR code's module rectangles and the two embedded images account for the
      * difference.
      */
-    private const MIN_PLAUSIBLE_SIZE = 12000;
+    private const int MIN_PLAUSIBLE_SIZE = 12000;
 
     public function testRendersAFullBillIntoARealPdf(): void
     {

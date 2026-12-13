@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -28,7 +28,7 @@ use PHPUnit\Framework\TestCase;
  */
 class AddressBoxTest extends TestCase
 {
-    private const ADDRESS = "Robert Schneider AG\nRue du Lac 1268\n2501 Biel";
+    private const string ADDRESS = "Robert Schneider AG\nRue du Lac 1268\n2501 Biel";
 
     public function testC5Left4PingenPositioning(): void
     {

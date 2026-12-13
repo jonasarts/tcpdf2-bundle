@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -16,7 +16,7 @@ namespace jonasarts\Bundle\TCPDFBundle\Tests\Integration;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
-use jonasarts\Bundle\TCPDFBundle\Tests\QrBillModeTestKernel;
+use jonasarts\Bundle\TCPDFBundle\Tests\Support\QrBillModeTestKernel;
 use jonasarts\SwissQrBill\AddressType;
 use jonasarts\SwissQrBill\Exception\InvalidQrBill;
 use jonasarts\SwissQrBill\Mode;

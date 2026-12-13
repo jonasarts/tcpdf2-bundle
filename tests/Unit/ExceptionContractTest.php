@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -30,7 +30,7 @@ use Throwable;
  */
 final class ExceptionContractTest extends TestCase
 {
-    private const SRC = __DIR__.'/../../src';
+    private const string SRC = __DIR__.'/../../src';
 
     /**
      * Swept over every class in src/: each exception is final, implements the base

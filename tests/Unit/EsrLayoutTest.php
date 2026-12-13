@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -44,7 +44,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class EsrLayoutTest extends TestCase
 {
-    private const FIXTURE_DIR = __DIR__.'/../fixtures';
+    private const string FIXTURE_DIR = __DIR__.'/../fixtures';
 
     /**
      * @return iterable<string, array{0: string, 1: EsrArguments}>

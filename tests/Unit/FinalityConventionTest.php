@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -31,7 +31,7 @@ final class FinalityConventionTest extends TestCase
      *
      * @var array<class-string, string>
      */
-    private const EXCEPTIONS = [
+    private const array EXCEPTIONS = [
         'jonasarts\Bundle\TCPDFBundle\TCPDFBundle' => 'bundle class',
         'jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF' => 'documented extension point (docs/02-basic-usage.md, "Extending the service"): it extends the upstream engine, whose whole API is the service\'s API, and applications extend it in turn',
     ];

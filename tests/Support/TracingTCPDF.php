@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -38,7 +38,7 @@ final class TracingTCPDF extends TCPDF
      * golden files drift for reasons that have nothing to do with the layout code. The
      * call itself is still traced, so a change in *what* gets measured is caught.
      */
-    public const MEASURED_HTML_HEIGHT = 42.0;
+    public const float MEASURED_HTML_HEIGHT = 42.0;
 
     /**
      * One entry per call, in the order they happened, formatted as `name(arg, arg, …)`.

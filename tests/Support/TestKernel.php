@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\TCPDFBundle\Tests;
+namespace jonasarts\Bundle\TCPDFBundle\Tests\Support;
 
 use jonasarts\Bundle\TCPDFBundle\TCPDFBundle;
 use Override;
@@ -78,7 +78,7 @@ class TestKernel extends Kernel
      */
     private function tempDir(): string
     {
-        $root = \dirname(__DIR__);
+        $root = \dirname(__DIR__, 2);
         $installed = $root.'/vendor/composer/installed.json';
         $key = hash('xxh128', $root.'|'.\PHP_VERSION.'|'.(is_file($installed) ? (string) filemtime($installed) : ''));
 

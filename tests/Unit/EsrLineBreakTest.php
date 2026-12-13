@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -38,7 +38,7 @@ final class EsrLineBreakTest extends TestCase
     /**
      * Measuring and the column widths are in millimetres; allow for float noise only.
      */
-    private const EPSILON = 0.001;
+    private const float EPSILON = 0.001;
 
     /**
      * @param callable(int): string $subjectOfLength

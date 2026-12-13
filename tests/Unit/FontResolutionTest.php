@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -26,7 +26,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class FontResolutionTest extends TestCase
 {
-    private const STANDARD_NAMES = [
+    private const array STANDARD_NAMES = [
         '' => 'Helvetica',
         'B' => 'Helvetica-Bold',
         'I' => 'Helvetica-Oblique',

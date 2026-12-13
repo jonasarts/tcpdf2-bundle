@@ -1,10 +1,12 @@
 .DS_Store
 composer.phar
+/composer.lock
+/symfony.lock
 /vendor/
-composer.lock
 /.phpunit.cache/
 .phpunit.result.cache
-.php-cs-fixer.cache
+/.php-cs-fixer.cache
+/phpstan.neon
 
 # IDE & assistant config
 /.idea/

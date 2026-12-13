@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -38,7 +38,7 @@ abstract class EsrBillRenderer
     /**
      * Marks shortened text, as chapter 3.5.4 of the Implementation Guidelines prescribes.
      */
-    private const ELLIPSIS = '...';
+    private const string ELLIPSIS = '...';
 
     /**
      * @param QrBill|EsrBill $bill          the bill; the deprecated {@see EsrBill} is drawn

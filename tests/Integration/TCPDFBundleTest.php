@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -15,7 +15,7 @@ namespace jonasarts\Bundle\TCPDFBundle\Tests\Integration;
 
 use Com\Tecnick\Pdf\Tcpdf as BaseTcpdf;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
-use jonasarts\Bundle\TCPDFBundle\Tests\TestKernel;
+use jonasarts\Bundle\TCPDFBundle\Tests\Support\TestKernel;
 use Override;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 

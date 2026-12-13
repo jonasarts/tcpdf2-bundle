@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -43,7 +43,7 @@ final class EsrPlacementTest extends TestCase
     /**
      * The arguments of the traced calls that are y coordinates, by position.
      */
-    private const Y_ARGUMENTS = [
+    private const array Y_ARGUMENTS = [
         'drawLine' => [1, 3],
         'drawRect' => [1],
         'drawText' => [2],

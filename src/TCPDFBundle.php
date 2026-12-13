@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the TCPDF bundle package.
+ * This file is part of the jonasarts/tcpdf2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -38,7 +38,7 @@ class TCPDFBundle extends AbstractBundle
     protected string $extensionAlias = 'tcpdf';
 
     /**
-     * Keep the package root (next to Resources/ and tests/) as the bundle path.
+     * Keep the package root (next to config/, src/ and tests/) as the bundle path.
      */
     #[Override]
     public function getPath(): string
@@ -79,7 +79,7 @@ class TCPDFBundle extends AbstractBundle
     #[Override]
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
-        $container->import(__DIR__.'/Resources/config/services.yaml');
+        $container->import($this->getPath().'/config/services.php');
 
         $container->services()
             ->get(TCPDF::class)

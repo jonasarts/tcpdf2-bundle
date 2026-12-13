@@ -13,10 +13,9 @@ return RectorConfig::configure()
         __DIR__ . '/tools',
     ])
     ->withRootFiles()
-    // PHP 8.2 language-level migration set - the package installs from 8.2 up, so
-    // rector must not introduce typed class constants (8.3) or new-without-parentheses
-    // (8.4), both of which are parse errors there.
-    ->withPhpSets(php82: true)
+    // PHP 8.3 language level: the bundle supports PHP >= 8.3, so no 8.4-only
+    // syntax (e.g. `new Foo()->bar()` without parentheses) may be introduced.
+    ->withPhpSets(php83: true)
     // Generic quality / dead-code / coding-style sets.
     ->withPreparedSets(
         deadCode: true,
@@ -32,12 +31,11 @@ return RectorConfig::configure()
         symfony: true,
     )
     // The PHPUnit set follows the *installed* PHPUnit, but the tests have to run on
-    // every line the package accepts - 11 through 13, because 11 is the newest that
-    // still runs on PHP 8.2. Renaming a call to an API the floor does not have would
-    // turn the 8.2 jobs red, which is how this rule first surfaced: it rewrites
-    // expectExceptionMessage() to expectExceptionMessageIsOrContains(), which
-    // PHPUnit 13 added (11.5 and 12.5 lack it). The old name is deprecated in 13 but
-    // present in all three.
+    // every line the package accepts - 12 and 13, because 12 is the newest that
+    // still runs on PHP 8.3. Renaming a call to an API the floor does not have would
+    // turn the 8.3 jobs red: e.g. expectExceptionMessage() is rewritten to
+    // expectExceptionMessageIsOrContains(), which only PHPUnit 13 has (the old name
+    // is deprecated in 13 but present in both).
     //
     // Rector 2.8 rewrites `\dirname(__DIR__).'/x'` to `__DIR__.'/../x'`. The asset
     // paths feed K_PATH_FONTS and the engine's local-file sandbox, which rejects any
