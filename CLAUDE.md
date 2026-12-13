@@ -115,11 +115,12 @@ accurate, it is the only migration path there is.
   and `tooWideThrowType`, checked: `TCPDFException`, `SwissQrBillException`). Fix a
   finding by documenting the exception. Only a checked exception that cannot occur
   by construction gets a scoped `ignoreErrors` entry (identifier, message, path),
-  with the reason as a comment; tests are exempt as a whole. Check everything before
-  the first side effect (a rejected QR-bill leaves the document as it was). Never
-  swallow an error or fall back silently: where throwing would break BC in a
-  minor, raise a silenced `E_USER_DEPRECATED` ("Since jonasarts/tcpdf2-bundle X.Y:
-  ... will throw ... in 9.0") and throw in the next major. Never map to HTTP.
+  with the reason as a comment; tests are exempt as a whole. drift-lint checks both
+  flags. Check everything before the first side effect (a rejected QR-bill leaves
+  the document as it was). Never swallow an error or fall back silently: where
+  throwing would break BC in a minor, raise a silenced `E_USER_DEPRECATED`
+  ("Since jonasarts/tcpdf2-bundle X.Y: ... will throw ... in 9.0") and throw in
+  the next major. Never map to HTTP.
 - Public services (the `TCPDF` service) are tested against the real container
   (`self::$kernel->getContainer()`), not `self::getContainer()`, which also
   exposes private services.
