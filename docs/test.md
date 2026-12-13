@@ -69,14 +69,9 @@ Swiss QR-bill logic:
 - `TCPDFTest` — the `TCPDF` / `PDFHelper` drawing behaviour, exercised via
   `tests/Support/RecordingTCPDF` (a recording double that captures the drawing
   calls), and the extra allowed paths: one that resolves reaches the engine's file
-  sandbox, one that is empty or does not resolve raises a silenced deprecation, once.
+  sandbox, one that is empty or does not resolve is rejected where the document is built.
 - `AddressBoxTest` / `HeaderFooterTest` — layout helpers, their millimetre coordinates
   and the debug frame.
-- `EsrPartyTest` — field limits, name trimming and the per-mode QR-bill address lines.
-- `ReferenceTypeTest` — the three reference types (QRR / SCOR / NON), the account each
-  one selects and how each is printed.
-- `BankingUtilsTest` — ESR reference-number generation and validation.
-- `QrPayloadTest` — the SPC QR payload (K-/S-mode), escaping and edge cases.
 - `EsrLayoutTest` — a golden-file regression on the whole QR-bill layout, recorded
   through `tests/Support/TracingTCPDF` (see below).
 - `EsrRenderingTest` — renders complete bills through the real engine. The golden test
@@ -85,16 +80,16 @@ Swiss QR-bill logic:
 - `EsrPlacementTest` — where the bill lands: swept over every format and orientation
   the document offers, through the footer, the page variant and the static helper; on a
   page that holds it, the bill is the A4-portrait bill moved with the bottom edge of the
-  page, left-aligned; on a narrower page it raises a deprecation.
+  page, left-aligned; a narrower page is rejected before anything is drawn.
 - `EsrEntryPointsTest` — page-break behaviour of the footer/page variants and the
-  validation contracts (mode, country codes, assets that are missing, not images,
-  outside the allowed paths or not importable), each rejected before a page is started
+  validation contracts (address type, the lenient mode, country codes, amounts, page
+  width, assets that are missing, not images, outside the allowed paths or not
+  importable), each rejected before a page is started
   or anything is drawn. The image fixtures are in `tests/fixtures/allowed/` (passed as
   an extra allowed path) and `tests/fixtures/not-allowed/`.
-- `QrBillModeTest` — the strict QR-bill mode: one rejected bill per violation group
-  through every entry point, chosen per call and per document, with nothing drawn and
-  no page started; a valid bill drawn the same in both modes; the deprecation the
-  lenient default raises.
+- `QrBillModeTest` — the strict QR-bill mode, the only one since 9.0: one rejected bill
+  per violation group through every entry point, with nothing drawn and no page started;
+  the document is strict and rejects the lenient mode; no deprecation is raised.
 - `DrawingPrimitivesTest` — the primitives on `TCPDF`, the debug grid, the default fonts
   and the document-level address-box wrappers.
 - `DtoTest` / `EnumTest` / `RectTest` / `PaperFormatTest` — the typed DTO API,
@@ -131,8 +126,9 @@ every millimetre of it is a contract with the QR-bill standard. `EsrLayoutTest` 
 freezes the complete, ordered sequence of drawing calls plus the printed HTML in
 `tests/fixtures/esr_layout_*.txt`, recorded by the `TracingTCPDF` double.
 
-Five scenarios cover both address modes, both amount states, a present and an absent
-reference, a named vs. an empty payer, and a named payer without an address.
+Four scenarios cover both amount states, a present and an absent reference, a named vs.
+an empty payer, and a payer without street and building number (the combined address
+type K is rejected since 9.0).
 
 After an *intentional* layout change, regenerate and review the diff:
 

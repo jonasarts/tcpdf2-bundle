@@ -11,8 +11,8 @@ line because that is what the Style Guide's drawings are dimensioned against.
 **Placement.** The bill sits at the bottom edge of the current page, left-aligned, on any
 page that holds its 210 × 105 mm: A4 portrait, A3 in both orientations, A4 landscape and
 A5 landscape. On a wider page the area to the right of 210 mm stays free. A page narrower
-than 210 mm (A5 portrait, A6) cuts the bill off; drawing it there raises a deprecation and
-throws in 9.0.
+than 210 mm (A5 portrait, A6) would cut the bill off; every entry point rejects it with an
+`InvalidArgumentException`, before anything is drawn.
 
 **Sources.**
 

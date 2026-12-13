@@ -3,6 +3,7 @@
 ## Installation
 
 * [Setting up the bundle](01-install.md)
+* [Upgrading from 8.x to 9.0](../UPGRADE-9.0.md)
 * [Upgrading within 8.x and from tcpdf-bundle](../UPGRADE-8.0.md)
 
 ## Usage

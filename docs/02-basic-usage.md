@@ -154,9 +154,9 @@ error of the bundle:
 
 | Exception (`jonasarts\Bundle\TCPDFBundle\Exception\…`) | Extends | Thrown when |
 |---|---|---|
-| `InvalidArgumentException` | `\InvalidArgumentException` | an unknown page format or orientation, an image `drawImage()` cannot measure, a QR-bill outer border outside 5-7 mm, an address type other than "S"/"K", a country code of the positional QR-bill API that is not two characters long, a QR-bill asset that is missing or that the document cannot draw (outside its allowed paths, or not an image the engine can import), an unknown address-box format, or (deprecated `BankingUtils`) a reference input that is not digits or has the wrong length |
+| `InvalidArgumentException` | `\InvalidArgumentException` | an unknown page format or orientation, an image `drawImage()` cannot measure, a QR-bill outer border outside 5-7 mm, an address type other than "S"/"K", the lenient QR-bill mode, a page narrower than the QR-bill, an extra allowed path that does not resolve, a QR-bill asset that is missing or that the document cannot draw (outside its allowed paths, or not an image the engine can import), or an unknown address-box format |
 
-The class extends the SPL exception the bundle threw before 8.7 (same message), so
+The class extends the SPL exception the bundle threw before 9.0 (same message), so
 existing `catch` blocks for it keep working.
 
 The QR-bill rules live in `jonasarts/swiss-qr-bill`, and its exceptions pass through
@@ -165,8 +165,8 @@ unchanged; they implement `jonasarts\SwissQrBill\Exception\SwissQrBillException`
 
 | Exception (`jonasarts\SwissQrBill\Exception\…`) | Extends | Thrown when |
 |---|---|---|
-| `InvalidArgumentException` | `\InvalidArgumentException` | an amount below 0 or above 999 999 999.99, a country code of `Address` that is not two letters, or (deprecated `BankingUtils::modulo10()`) a non-digit |
-| `InvalidQrBill` | `\InvalidArgumentException` | the strict QR-bill mode rejects the bill ([Layout helpers & DTOs](03-layout-helpers.md)) |
+| `InvalidArgumentException` | `\InvalidArgumentException` | an amount below 0 or above 999 999 999.99, or a country code of `Address` that is not two letters |
+| `InvalidQrBillException` | `\InvalidArgumentException` | the bill breaks a rule of the standard, with every violation ([Layout helpers & DTOs](03-layout-helpers.md#strict-mode)) |
 
 Every one of them extends `\InvalidArgumentException`, so catching that still handles
 all of them:
@@ -180,7 +180,7 @@ try {
 } catch (TCPDFException $e) {
     // the bundle: e.g. a missing asset
 } catch (SwissQrBillException $e) {
-    // the QR-bill library: e.g. a rule of the strict mode
+    // the QR-bill library: e.g. a rule of the standard
 }
 ```
 
@@ -190,11 +190,11 @@ try {
   and maps nothing to HTTP; an exception reaches your code as thrown. Which status code
   a rejected bill gets is your controller's decision.
 - **Checked before anything is drawn.** The QR-bill entry points check the whole bill -
-  address type, country codes, amount, and that the document can draw both assets
+  every rule of the standard, the page width, and that the document can draw both assets
   (the engine reads them through its allowed paths and imports them, as `drawImage()`
   will) - before they start a page or draw anything, so a rejected bill leaves the
   document as it was. An asset the engine refuses arrives as the bundle's
-  `InvalidArgumentException`, with the engine's exception as its previous one. The same holds for the strict mode's `InvalidQrBill`.
+  `InvalidArgumentException`, with the engine's exception as its previous one. The same holds for the library's `InvalidQrBillException`.
 - **Engine exceptions pass through.** `TCPDF` extends `Com\Tecnick\Pdf\Tcpdf`, so the
   whole engine API is the service's API, and the engine's exceptions reach you
   unchanged: tc-lib-pdf has one `Exception` class per component
@@ -202,12 +202,11 @@ try {
   `Com\Tecnick\File\Exception`, ...), each extending `\Exception` directly, with no
   common base. They mean the engine could not do its part (a font or file it cannot
   read, a broken image), not that the bundle rejected an argument.
-- **Deprecations, not errors, for what will throw in 9.0.** An extra allowed path that
-  does not resolve, and the lenient QR-bill mode, raise a silenced `E_USER_DEPRECATED`
-  (as Symfony does): it shows up in the profiler and the deprecation log, and nothing
-  else changes.
-- **Configuration errors fail at container build.** An unknown `tcpdf.qr_bill.mode`
-  raises Symfony's `InvalidConfigurationException` on `cache:clear`, not at the first
-  request.
+- **Errors where the mistake is made.** An extra allowed path that does not resolve
+  throws where the document is built, not later as the engine refusing to read a file;
+  the lenient QR-bill mode throws where it is set. Both were deprecations in 8.7.
+- **Configuration errors fail at container build.** A `tcpdf.qr_bill.mode` other than
+  `strict` (`lenient` included) raises Symfony's `InvalidConfigurationException` on
+  `cache:clear`, not at the first request.
 
 [Return to the index.](index.md)

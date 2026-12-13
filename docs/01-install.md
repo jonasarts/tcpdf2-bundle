@@ -22,12 +22,12 @@ The bundle has one option, under the `tcpdf` key:
 # config/packages/tcpdf.yaml
 tcpdf:
     qr_bill:
-        # How strictly the QR-bill entry points check a bill: "strict" or "lenient".
-        # "lenient" (the behaviour up to 8.5) is the default and deprecated; 9.0 removes it.
+        # Only "strict", the default, since 9.0: the lenient mode of 8.x was removed and
+        # "lenient" fails the container build. The option may be left out.
         mode: strict
 ```
 
-See [Strict and lenient mode](03-layout-helpers.md#strict-and-lenient-mode).
+See [Strict mode](03-layout-helpers.md#strict-mode).
 
 ## That's it
 

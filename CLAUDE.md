@@ -24,15 +24,16 @@ accurate, it is the only migration path there is.
 - After editing `composer.json`, run `composer normalize` and
   `composer validate --strict`. `composer normalize` owns field order/format.
 - Keep `require` minimal and correct: `php`, `ext-ctype`, `ext-mbstring`,
-  `jonasarts/swiss-qr-bill` (`^1.0`), `tecnickcom/tc-lib-pdf` and the `symfony/*`
+  `jonasarts/swiss-qr-bill` (`^2.0`), `tecnickcom/tc-lib-pdf` and the `symfony/*`
   components used at runtime, at `^7.4 || ^8.0`. Services are configured in
   `config/services.php` (never YAML/XML).
 - The QR-bill rules (payload, references, accounts, field limits, print forms) live
-  in `jonasarts/swiss-qr-bill` since 8.6.0. The bundle keeps layout and drawing, and
-  the old classes (`Esr\QrPayload`, `Esr\EsrParty`, `Esr\EsrBill`, `Enum\EsrMode`,
-  `Enum\ReferenceType`, `Utils\BankingUtils`) only as thin `@deprecated` wrappers
-  until 9.0. Never add QR-bill logic here; change the library instead. The lenient
-  mode stays the default until 9.0; strict is opt-in (`tcpdf.qr_bill.mode`).
+  in `jonasarts/swiss-qr-bill` since 8.6.0; the bundle keeps layout and drawing. 9.0
+  removed the old wrappers (`Esr\QrPayload`, `Esr\EsrParty`, `Esr\EsrBill`,
+  `Enum\EsrMode`, `Enum\ReferenceType`, `Utils\BankingUtils`). Never add QR-bill
+  logic here; change the library instead. Only the strict mode exists since 9.0
+  (`tcpdf.qr_bill.mode` accepts only `strict`; `PDFHelper::strictOnly()` rejects
+  `Mode::LENIENT`).
 - The QR-bill assets (`src/Resources/assets/images/schere.png`, `ch-kreuz.png`)
   must be committed and must NOT be `export-ignore`d — they ship in the dist and
   the asset resolver throws if they are missing.
@@ -61,7 +62,8 @@ accurate, it is the only migration path there is.
 - The `TCPDF` service is `public: true` (BC: fetchable by id / injectable).
 - Docs: `docs/index.md`, numbered topics (contiguous), `docs/test.md`; every
   heading in ATX (`#`). Upgrade guides are `UPGRADE-X.0.md` at the root
-  (`UPGRADE-8.0.md` covers 8.x and the move from `tcpdf-bundle`; 9.0 gets its own).
+  (`UPGRADE-8.0.md` covers 8.x and the move from `tcpdf-bundle`, `UPGRADE-9.0.md`
+  the move from 8.x).
   Changelog is the root `CHANGELOG.md` (Keep a Changelog + SemVer); top section is
   `Unreleased` until tagged; a planned major adds `Next release: X.0.0`.
 - Every PHP file starts with the shared file header, kept by PHP-CS-Fixer's
@@ -104,7 +106,7 @@ accurate, it is the only migration path there is.
   bases, documented extension points). DTOs / value objects are `final readonly`.
   An existing non-final public class is never made `final` in a minor: mark it
   `@final since X.Y.0; extending this class is deprecated, it will be final in
-  9.0.` plus what to use instead (Symfony's DebugClassLoader reports extensions as
+  X+1.0.` plus what to use instead (Symfony's DebugClassLoader reports extensions as
   deprecations), and make it `final` in the next major. Give a service an
   interface (and a service alias) before it becomes final, so users can still mock
   it. Never enable Rector's `FinalizeClassesWithoutChildrenRector`: it finalizes
@@ -120,7 +122,7 @@ accurate, it is the only migration path there is.
   (`Exception\InvalidArgumentException extends \InvalidArgumentException`), so
   existing `catch` blocks keep working. `tests/Unit/ExceptionContractTest.php` sweeps
   every `throw new` in `src/`; never throw `\Exception` or a bare SPL exception.
-  Exceptions of `jonasarts/swiss-qr-bill` (`InvalidQrBill`, its
+  Exceptions of `jonasarts/swiss-qr-bill` (`InvalidQrBillException`, its
   `InvalidArgumentException`) and of the tc-lib-pdf engine pass through unwrapped:
   both are part of the public API (the library's types are in the method
   signatures; the engine is the parent class). Document the library's with
@@ -133,7 +135,7 @@ accurate, it is the only migration path there is.
   flags. Check everything before the first side effect (a rejected QR-bill leaves
   the document as it was). Never swallow an error or fall back silently: where
   throwing would break BC in a minor, raise a silenced `E_USER_DEPRECATED`
-  ("Since jonasarts/tcpdf2-bundle X.Y: ... will throw ... in 9.0") and throw in
+  ("Since jonasarts/tcpdf2-bundle X.Y: ... will throw ... in X+1.0") and throw in
   the next major. Never map to HTTP.
 - Public services (the `TCPDF` service) are tested against the real container
   (`self::$kernel->getContainer()`), not `self::getContainer()`, which also

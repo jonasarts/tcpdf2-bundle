@@ -42,7 +42,7 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   on the `tecnickcom/tc-lib-pdf` engine. Only the package name carries the `2`: the
   namespace stays `jonasarts\Bundle\TCPDFBundle\`, so the two packages conflict.
   `UPGRADE-8.0.md` is the migration path from `tcpdf-bundle` and between the 8.x
-  minors.
+  minors, `UPGRADE-9.0.md` the one from 8.x to 9.0.
 - **composer.json**: `require` lists `php`, `ext-ctype`, `ext-mbstring`,
   `jonasarts/swiss-qr-bill`, `tecnickcom/tc-lib-pdf` and the `symfony/*` runtime
   components. The QR-bill rules live in `jonasarts/swiss-qr-bill`; never add them here.
@@ -50,8 +50,8 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   keeps the config alias `tcpdf` and the package root as its path. The fonts and the
   QR-bill images stay in `src/Resources/assets/` (resolved by `TCPDF::assetsPath()`).
 - **Finality**: `TCPDF\TCPDF` is a documented extension point (docs/02-basic-usage.md,
-  "Extending the service") and is never made final; the deprecated QR-bill wrappers are
-  removed in 9.0.
+  "Extending the service") and is never made final. Every other concrete class is
+  `final` (`Types\Rect` since 9.0).
 - **Errors**: exceptions of `jonasarts/swiss-qr-bill` and of the engine pass through
   unwrapped; PHPStan checks `TCPDFException` and `SwissQrBillException`.
 - **CI**: the unit suite runs lowest dependencies on every PHP version (it loads no

@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Next release: 9.0.0. The upgrade steps are in [UPGRADE-9.0.md](UPGRADE-9.0.md).
+
+### Removed (BC break)
+
+- The lenient QR-bill mode, deprecated since 8.6. Every bill is checked against the
+  Implementation Guidelines and drawn as given. `tcpdf.qr_bill.mode` accepts only
+  `strict` (the default); `lenient` fails the container build. `Mode::LENIENT` passed
+  to `TCPDF::setQrBillMode()` or as `qrBillMode` throws
+  `Exception\InvalidArgumentException`. With it, the address type K, an amount of 0
+  (use `null` for an open amount), a payer without postal code or town, over-long
+  values (no longer cut with "...") and country codes that are not assigned ISO 3166-1
+  codes are rejected with `InvalidQrBillException`. Without a payer the debtor group of
+  the QR code stays empty.
+- The deprecated wrappers around `jonasarts/swiss-qr-bill`: `TCPDF\Enum\EsrMode`,
+  `TCPDF\Enum\ReferenceType`, `TCPDF\Esr\EsrParty`, `TCPDF\Esr\EsrBill`,
+  `TCPDF\Esr\QrPayload` and `TCPDF\Utils\BankingUtils`. `Dto\EsrPayment::$mode` is
+  typed `AddressType`.
+
+### Changed (BC break)
+
+- `jonasarts/swiss-qr-bill` `^2.0` (was `^1.0`): its classes are in sub-namespaces
+  (`Party\AddressType`, `Reference\QrReference`, `Validation\Violation`, ...), and
+  `Exception\InvalidQrBill` is `Exception\InvalidQrBillException`.
+- An extra allowed path (`TCPDF` constructor, `$extraAllowedPaths`) that is empty,
+  blank or does not resolve throws `Exception\InvalidArgumentException` where the
+  document is built.
+- A QR-bill on a page narrower than its 210 mm (A5 portrait, A6) throws
+  `Exception\InvalidArgumentException` before a page is started or anything is drawn,
+  also when a footer would break to a new page of the document's format.
+- `Types\Rect` is `final` (`@final` since 8.4).
+
 ### Added
 
 - Own exceptions under one base interface,
@@ -40,9 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `TCPDF::addEsrPaymentFooter()` / `addEsrPaymentPage()` name exceptions that
   were missing; "Using the bundle" describes how errors reach the application.
 - `TCPDF` (page format/orientation, `drawImage()`, `setEsrOuterBorder()`),
-  `PDFHelper` (address type, country code, asset, address-box format),
-  `Dto\EsrPayment` (no account) and the deprecated
-  `Utils\BankingUtils::generateESRReferenceNumber()` throw
+  `PDFHelper` (address type, asset, address-box format) and `Dto\EsrPayment`
+  (no account) throw
   `Exception\InvalidArgumentException` instead of the SPL
   `\InvalidArgumentException`. It extends that class (same message), so
   existing `catch` blocks keep working; only code that compares the exact class
@@ -56,16 +86,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GITHUB_TOKEN` from `.git/config`; Composer is pinned to an exact version
   (`composer:2.11.4`, was `composer:v2`). Renovate keeps the exact versions of
   Composer, composer-require-checker and composer-unused in the CI current.
-
-### Deprecated
-
-- An extra allowed path (`TCPDF` constructor, `$extraAllowedPaths`) that is
-  empty or does not resolve is still ignored, but raises a silenced
-  `E_USER_DEPRECATED`, once, where the document is built; it throws
-  `Exception\InvalidArgumentException` in 9.0.
-- Drawing a QR-bill on a page narrower than its 210 mm (A5 portrait, A6) cuts
-  it off. It is still drawn, but raises a silenced `E_USER_DEPRECATED`; it
-  throws `Exception\InvalidArgumentException` in 9.0.
 
 ### Fixed
 
@@ -86,8 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   engine's `Com\Tecnick\Pdf\Image\Exception`.
 - An empty extra allowed path (`''`, or blank) no longer opens the working
   directory to the engine's file sandbox (`realpath('')` is the working
-  directory); it is ignored like a path that does not resolve, with the same
-  deprecation.
+  directory); it is rejected like a path that does not resolve.
 - Test double `TracingTCPDF::setFont()` named the parent's private
   `DEFAULT_FONT_*` constants as defaults, which fails as soon as a default is
   used; it repeats the values now.

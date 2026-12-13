@@ -81,15 +81,12 @@ is the reference. Its mock-ups are drawn 1:1, so distances can be measured off t
 directly. A label and its value are consecutive lines; the 5 mm of air belongs after a
 block, not inside one.
 
-> **Deprecated: the combined address type (mode K).** Version 2.3 removed the option for
-> combined address fields; the standard now defines the structured address `"S"` as the
-> only address type. `EsrMode::MODE_K`, `Address::combined()` and the `$…Address1` /
-> `$…Address2` parameters of the positional API still work and are still tested, but a
-> bill rendered that way no longer conforms to the standard in force. Use
+> **The combined address type (K) is rejected.** Version 2.3 of the Implementation
+> Guidelines removed the option for combined address fields; the structured address
+> `"S"` is the only address type. A bill with `"K"` (`Address::combined()`, the
+> `$…Address1` / `$…Address2` parameters of the positional API) throws
+> `InvalidQrBillException` with the violation `address_type`. Use
 > `Address::structured()` / `AddressType::STRUCTURED`.
->
-> The strict mode rejects it (`address_type`); in the lenient mode it raises the
-> silenced deprecation of `jonasarts/swiss-qr-bill`. Removal is planned for 9.0.
 
 The QR-bill rules come from the engine-free library
 [`jonasarts/swiss-qr-bill`](https://github.com/jonasarts/swiss-qr-bill): it builds the
@@ -97,17 +94,21 @@ payload, chooses the account, checks the bill and supplies the print forms. The 
 draws. `TCPDF\Esr\EsrBillRenderer` is the rendering core. Both entry points reach it
 the same way: they build the library's `QrBill` and hand it over.
 
-The positional API (`PDFHelper::addQrCodeEsr()`, and the service-level
-`TCPDF::addQrCodeEsrFooter()` / `addQrCodeEsrPage()` with their page-break handling) is
-unchanged, including its own country-code check, which only looks at the length.
+The positional API is `PDFHelper::addQrCodeEsr()`, and the service-level
+`TCPDF::addQrCodeEsrFooter()` / `addQrCodeEsrPage()` with their page-break handling.
 
-Every entry point builds and checks the whole bill - mode, country codes, amount and the
-two image assets (they exist, and the document's engine can read them through its allowed
-paths and import them) - before it starts a page or draws anything. A rejected bill throws an
-`InvalidArgumentException` - the bundle's own (mode, country code, asset) or that of
-`jonasarts/swiss-qr-bill` (amount, `Address` country code), see
+Every entry point builds and checks the whole bill - every rule of the standard, the page
+width and the two image assets (they exist, and the document's engine can read them
+through its allowed paths and import them) - before it starts a page or draws anything. A
+rejected bill throws `InvalidQrBillException` of `jonasarts/swiss-qr-bill` with every
+violation, or an `InvalidArgumentException` - the bundle's own (address type letter, page
+width, asset) or the library's (`EsrPayment` amount, `Address` country code), see
 [Exceptions](02-basic-usage.md#exceptions) - and leaves the document exactly as it was:
 the page variants add no page, the footers do not break to one.
+
+A page narrower than the bill's 210 mm (A5 portrait, A6) would cut it off and is
+rejected. A footer whose current page is too low for the bill's 105 mm breaks to a new
+page in the document's format, and that page has to be wide enough.
 
 Typed DTO API, the direct path — `Address` validates the country code, so nothing is
 re-checked downstream:
@@ -115,13 +116,13 @@ re-checked downstream:
 ```php
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\SwissQrBill\AddressType;
+use jonasarts\SwissQrBill\Party\AddressType;
 
 $recipient = Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
 $sender    = Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH');
 
 $payment = new EsrPayment(
-    mode: AddressType::STRUCTURED,   // or the deprecated EsrMode::MODE_S
+    mode: AddressType::STRUCTURED,
     qrIban: 'CH4431999123000889012',
     iban: 'CH5800791123000889012',
     amount: 199700,            // centimes -> printed "1 997.00", encoded "1997.00"
@@ -160,43 +161,37 @@ $payment = new EsrPayment(
 );
 ```
 
-`jonasarts\SwissQrBill\ReferenceType` exposes the same logic (`detect()`,
-`usesQrIban()`, `printBlockSize()`) if you need it outside the renderer;
-`TCPDF\Enum\ReferenceType` is a deprecated wrapper around it.
+`jonasarts\SwissQrBill\Reference\ReferenceType` exposes the same logic (`detect()`,
+`usesQrIban()`, `printBlockSize()`) if you need it outside the renderer.
 
-A payer whose name is empty turns the amount and address areas into corner-marked
-fields to be filled in by hand. The lenient mode trims the names first, so a name of
-blanks only counts as empty too; the strict mode reports it as `required`.
+A payer whose name, address and town are all empty is no payer: the amount and address
+areas become corner-marked fields to be filled in by hand, and the debtor group of the
+QR code stays empty. A payer with a name needs a postal code and a town; a name of blanks
+only is reported as `required`.
 
 Amounts are in centimes. `null` means no amount: the bill is printed with the
-corner-marked amount field; the lenient mode reads `0` the same way, the strict mode
-reports it as `amount`. A printed amount carries a blank as the thousands separator
+corner-marked amount field. `0` is rejected (`amount`): an open bill has no amount, not
+an amount of zero. A printed amount carries a blank as the thousands separator
 ("1 590.00", as the Implementation Guidelines prescribe); the QR code carries it without
 ("1590.00"). An amount below zero or above 999 999 999.99 CHF
 (`Payload::MAX_AMOUNT`, 99 999 999 999 centimes) is rejected by every entry point,
 before anything is drawn or a page is started - the QR-bill carries nothing outside
 that range. Bills are in CHF.
 
-### Strict and lenient mode
+### Strict mode
 
-The **lenient mode** is the behaviour up to 8.5: over-long values are cut with "...",
-little but the amount range and the length of the country codes is checked. It is the
-default until 9.0 and **deprecated**: every bill rendered in it raises the silenced
-`E_USER_DEPRECATED` of `jonasarts/swiss-qr-bill`.
-
-The **strict mode** checks the bill against the Implementation Guidelines - character
-set, field lengths, required fields, address type, country, amount, reference and the
-account for the reference type - and changes no value. A bill that breaks a rule throws
-`jonasarts\SwissQrBill\Exception\InvalidQrBill` (an `InvalidArgumentException`) with
-every violation, before a page is started or anything is drawn:
+Every bill is checked against the Implementation Guidelines - character set, field
+lengths, required fields, address type, country, amount, reference and the account for
+the reference type - and no value is changed. A bill that breaks a rule throws
+`jonasarts\SwissQrBill\Exception\InvalidQrBillException` (an `InvalidArgumentException`)
+with every violation, before a page is started or anything is drawn:
 
 ```php
-use jonasarts\SwissQrBill\Exception\InvalidQrBill;
-use jonasarts\SwissQrBill\Mode;
+use jonasarts\SwissQrBill\Exception\InvalidQrBillException;
 
 try {
-    $pdf->addEsrPaymentFooter($payment, $recipient, $sender, qrBillMode: Mode::STRICT);
-} catch (InvalidQrBill $e) {
+    $pdf->addEsrPaymentFooter($payment, $recipient, $sender);
+} catch (InvalidQrBillException $e) {
     foreach ($e->violations as $violation) {
         // e.g. "creditor.city" "too_long" "The city is 36 characters long, at most 35 are permitted."
         echo $violation->field, ' ', $violation->code, ' ', $violation->detail, "\n";
@@ -204,11 +199,11 @@ try {
 }
 ```
 
-Choose it per application with the bundle option `tcpdf.qr_bill.mode: strict` (see
-[Setting up the bundle](01-install.md#configuration)), per document with
-`$pdf->setQrBillMode(Mode::STRICT)`, or per bill with the `qrBillMode` argument of
-every QR-bill entry point. The call wins over the document, the document over the
-configuration. [UPGRADE-8.0.md](../UPGRADE-8.0.md) lists what the strict mode rejects.
+The lenient mode of 8.x, which cut over-long values with "..." and checked little, was
+removed in 9.0. `tcpdf.qr_bill.mode` accepts only `strict`, and `Mode::LENIENT` passed to
+`setQrBillMode()` or to the `qrBillMode` argument throws an `InvalidArgumentException`.
+[UPGRADE-9.0.md](../UPGRADE-9.0.md) lists what changes for a bill that 8.x drew in the
+lenient mode.
 
 ### Data handling
 
@@ -218,9 +213,6 @@ one party — creditor or debtor — and resolves the address lines for the addr
 is used (QR-IBAN for a QR reference, plain IBAN otherwise), the IBAN in groups of four,
 the reference in groups, the amount and the message. `Payload` writes the 34-line SPC
 payload.
-
-The bundle's `TCPDF\Esr\EsrParty`, `EsrBill` and `QrPayload` are deprecated wrappers
-around them, kept until 9.0.
 
 `EsrInfoBlocks::receipt()` / `payment()` turn a bill into the labelled blocks of the
 information section. `EsrBillRenderer` places them line by line, breaking anything too
@@ -291,17 +283,10 @@ default from `src/Resources/assets/images/` (`schere.png`, `ch-kreuz.png`). See 
 in that directory. Override per call with the `$asset_schere` / `$asset_kreuz` parameters
 (or `EsrPayment::$assetSchere` / `$assetKreuz`).
 
-## Banking utilities
+## Reference numbers
 
-`TCPDF\Utils\BankingUtils` provides `modulo10()`, `breakStringIntoBlocks()` and
-`generateESRReferenceNumber()` for ESR reference handling. Test vectors are in
-`tests/Unit/BankingUtilsTest.php`. Deprecated since 8.6: use `QrReference` and `Format`
-of `jonasarts/swiss-qr-bill` (see [UPGRADE-8.0.md](../UPGRADE-8.0.md)); the methods delegate
-to them.
-
-`modulo10()` and `generateESRReferenceNumber()` take digits only (0-9), as a QR
-reference consists of nothing else; any other character - a letter, a space, a dash,
-a trailing newline - throws an `InvalidArgumentException` (`modulo10()` that of
-`jonasarts/swiss-qr-bill`, `generateESRReferenceNumber()` the bundle's own, see
-[Exceptions](02-basic-usage.md#exceptions)). The empty reference number
-is still accepted and padded with zeros.
+`TCPDF\Utils\BankingUtils` was removed in 9.0. Use `jonasarts/swiss-qr-bill`:
+`Reference\QrReference::generate()` builds a QR reference with its check digit,
+`QrReference::checkDigit()` computes the check digit alone, `QrReference::isValid()`
+checks one, and `Format::blocks()` groups a value for printing. See
+[UPGRADE-9.0.md](../UPGRADE-9.0.md).
