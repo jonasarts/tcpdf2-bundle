@@ -208,7 +208,7 @@ Choose it per application with the bundle option `tcpdf.qr_bill.mode: strict` (s
 [Setting up the bundle](01-install.md#configuration)), per document with
 `$pdf->setQrBillMode(Mode::STRICT)`, or per bill with the `qrBillMode` argument of
 every QR-bill entry point. The call wins over the document, the document over the
-configuration. [UPGRADE.md](../UPGRADE.md) lists what the strict mode rejects.
+configuration. [UPGRADE-8.0.md](../UPGRADE-8.0.md) lists what the strict mode rejects.
 
 ### Data handling
 
@@ -296,7 +296,7 @@ in that directory. Override per call with the `$asset_schere` / `$asset_kreuz` p
 `TCPDF\Utils\BankingUtils` provides `modulo10()`, `breakStringIntoBlocks()` and
 `generateESRReferenceNumber()` for ESR reference handling. Test vectors are in
 `tests/Unit/BankingUtilsTest.php`. Deprecated since 8.6: use `QrReference` and `Format`
-of `jonasarts/swiss-qr-bill` (see [UPGRADE.md](../UPGRADE.md)); the methods delegate
+of `jonasarts/swiss-qr-bill` (see [UPGRADE-8.0.md](../UPGRADE-8.0.md)); the methods delegate
 to them.
 
 `modulo10()` and `generateESRReferenceNumber()` take digits only (0-9), as a QR

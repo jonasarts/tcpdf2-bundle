@@ -1,5 +1,4 @@
-QR-bill geometry
-================
+# QR-bill geometry
 
 Every coordinate the QR-bill renderer places, in one table, so a position can be argued
 about before it is changed. All values are millimetres.
@@ -27,8 +26,7 @@ throws in 9.0.
 
 **Status column.** `=` the implementation matches, `≠` it does not, `?` not settled.
 
-Vertical grid
--------------
+## Vertical grid
 
 Both parts divide into fixed bands that add up to 105 mm:
 
@@ -48,8 +46,7 @@ The information column of the payment part starts at the top margin, next to the
 not below it — confirmed by the worked examples, whose columns start at 5 and reach at
 most 67.
 
-Empfangsschein (receipt)
-------------------------
+## Empfangsschein (receipt)
 
 Text is inset by the outer print border, 5 mm by default and adjustable with
 `TCPDF::setEsrOuterBorder()`; the columns below assume the default. The prescribed fill-in
@@ -70,8 +67,7 @@ fields are anchored to the 5 mm margin regardless of that setting.
 | **Amount field** (no amount) | 27 | 69.31 | **30** | **10** | p7, p23 | = |
 | Label "Annahmestelle", 6 pt bold, right-aligned | 5 | 82 | 52 | 18 | Grid, p23 | = |
 
-Zahlteil (payment part)
------------------------
+## Zahlteil (payment part)
 
 | Element | x | y | w | h | Source | Status |
 |---|---|---|---|---|---|---|
@@ -89,8 +85,7 @@ Zahlteil (payment part)
 | Amount value, 10 pt | 89 | 71.88 | 30 | — | p18 | = |
 | **Amount field** (no amount) | 78 | 73.30 | **40** | **15** | p7, p23 | = |
 
-Separators
-----------
+## Separators
 
 | Element | x | y | w | h | Source | Status |
 |---|---|---|---|---|---|---|
@@ -98,8 +93,7 @@ Separators
 | Split between the parts, vertical | 62 | 0 | — | 105 | Grid | = |
 | Scissors glyph, above the fold | 5 | −5 | 5 | — | — | = |
 
-Corner marks
-------------
+## Corner marks
 
 Every fill-in field is drawn as four corner marks, never as a full rectangle:
 
@@ -108,8 +102,7 @@ Every fill-in field is drawn as four corner marks, never as a full rectangle:
 | Arm length, horizontal and vertical | 3 × 3 | Style Guide, "Präzise Masse für Leerfelder" |
 | Stroke width | 0.75 pt = 0.2646 mm | same |
 
-Line advances inside the information blocks
--------------------------------------------
+## Line advances inside the information blocks
 
 Measured off the reference layout on page 9, which sets its values at 10 pt, and applied
 as ratios of the type size so the receipt's smaller type follows:
@@ -135,8 +128,7 @@ The "Währung" label and the "CHF" value are drawn into the whole span up to the
 column (22 mm at the default border): the bold label is 12.23 mm wide at 8 pt, and a box
 narrower than its text makes the engine break the word.
 
-Long values
------------
+## Long values
 
 Lines wider than their column are broken between words, or inside a word wider than the
 column. When the broken blocks no longer fit the height reserved for them (56 mm in the
@@ -157,8 +149,7 @@ Guidelines allow, in this order:
 A bill that fits at the standard size is drawn exactly as before. Only the printed text is
 shortened - the Swiss QR Code always carries the complete values.
 
-Known residual
---------------
+## Known residual
 
 Text sits 0.3 to 1.4 mm lower than the reference, proportional to the type size: the Style
 Guide places a line's **cap height** on the grid, while `drawText()` places the **top of

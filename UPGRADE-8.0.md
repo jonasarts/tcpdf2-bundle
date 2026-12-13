@@ -1,4 +1,4 @@
-# Upgrading
+# Upgrading within 8.x and from tcpdf-bundle
 
 ## From 8.5 to 8.6: QR-bill core moved to `jonasarts/swiss-qr-bill`; lenient mode deprecated, switch to strict before 9.0
 
@@ -84,7 +84,7 @@ The bundle's QR-bill classes are thin wrappers around the library now, marked
 | `TCPDF\Esr\EsrBill` | `QrBill` (`$mode` becomes `$addressType`) |
 | `TCPDF\Esr\QrPayload` | `Payload` |
 | `TCPDF\Utils\BankingUtils::breakStringIntoBlocks()` | `Format::blocks()` |
-| `TCPDF\Utils\BankingUtils::generateESRReferenceNumber($bic, $ref)` | `QrReference::generate($payload, $prefix)` - no six-digit rule, and zeros only are rejected; see the library's UPGRADE.md |
+| `TCPDF\Utils\BankingUtils::generateESRReferenceNumber($bic, $ref)` | `QrReference::generate($payload, $prefix)` - no six-digit rule, and zeros only are rejected; see the library's UPGRADE-1.0.md |
 | `TCPDF\Utils\BankingUtils::modulo10()` | `QrReference::generate()` / `QrReference::isValid()` |
 
 Every entry point that takes an `EsrMode` - the positional `$mode` argument and

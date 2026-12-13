@@ -134,7 +134,7 @@ final class QrBillModeTest extends TestCase
     }
 
     /**
-     * The one difference for valid input (swiss-qr-bill UPGRADE.md): without a debtor the
+     * The one difference for valid input (swiss-qr-bill UPGRADE-1.0.md): without a debtor the
      * strict mode leaves the debtor group empty (IG 2.3, 4.1.5), the lenient one writes the
      * address type and the country as 8.5 did.
      */

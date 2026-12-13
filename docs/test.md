@@ -1,5 +1,4 @@
-Testing the bundle
-==================
+# Testing the bundle
 
 This bundle ships a real test suite plus the usual static-analysis and
 code-style tooling. All commands are exposed as Composer scripts, mirroring the
@@ -7,7 +6,7 @@ other jonasarts bundles.
 
 ## Requirements
 
-- PHP 8.2+
+- PHP 8.3+
 - Composer
 
 No external services are needed.
@@ -151,10 +150,10 @@ documents. Both are needed; neither replaces the other.
 
 ### integration — `tests/Integration/`
 
-`TCPDFBundleTest` boots a minimal `tests/TestKernel.php` (FrameworkBundle + this
+`TCPDFBundleTest` boots a minimal `tests/Support/TestKernel.php` (FrameworkBundle + this
 bundle) and asserts that the bundle registers and that the `TCPDF` service is
 wired and injectable. `QrBillModeConfigurationTest` boots
-`tests/QrBillModeTestKernel.php`, which sets `tcpdf.qr_bill.mode` to the kernel's
+`tests/Support/QrBillModeTestKernel.php`, which sets `tcpdf.qr_bill.mode` to the kernel's
 environment name, and renders a PDF with a QR-bill through the service in either mode. The service is promised public, so that is checked against
 the real container (`self::$kernel->getContainer()`): `self::getContainer()` is
 the test container, which also exposes private services.
@@ -212,14 +211,18 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 | Job | PHP | Dependencies |
 |-----|-----|--------------|
 | Quality gates: validate, normalize, PHPStan (level `max`, `src/` and `tests/`), `rector-check`, `cs-check`, `composer-require-checker`, `composer-unused`, `composer audit` | 8.4 | highest |
-| `composer test` (unit) | 8.2, 8.3, 8.4, 8.5 | highest and lowest |
-| `composer test-integration` | 8.2, 8.3, 8.4, 8.5 | highest; lowest on 8.2 and 8.3 |
+| `composer test` (unit) | 8.3, 8.4, 8.5 | highest and lowest |
+| `composer test-integration` | 8.3, 8.4, 8.5 | highest; lowest on 8.3 |
+| Backward compatibility (`roave/backward-compatibility-check` against the latest release tag) | 8.4 | highest |
 
-The integration suite boots Symfony, and the lowest versions (Symfony 7.0 and
-its contracts) predate PHP 8.4: there they raise deprecations inside `vendor/` -
-implicitly nullable parameters - which the strict configuration rightly fails
-on. Measured locally, all of them come from `vendor/symfony/*`, none from `src/`
-or `tests/`. The unit suite loads no Symfony code and runs lowest everywhere.
+The integration suite boots Symfony, and some of its lowest dependencies
+(`symfony/cache-contracts`, `browser-kit`, `string`, `event-dispatcher-contracts`)
+predate PHP 8.4: there they raise deprecations inside `vendor/` - implicitly
+nullable parameters - which the strict configuration rightly fails on. Measured
+locally, all of them come from `vendor/symfony/*`, none from `src/` or `tests/`.
+The unit suite loads no Symfony code and runs lowest everywhere. The backward
+compatibility job fails on any break of the public API, unless `CHANGELOG.md`
+announces the next major (`Next release: X.0.0`).
 
 GitHub Actions are pinned to commit SHAs (the version in a trailing comment) and
 the CI tools to exact versions; Renovate (`helpers:pinGitHubActionDigests`) keeps

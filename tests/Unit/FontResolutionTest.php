@@ -47,7 +47,7 @@ final class FontResolutionTest extends TestCase
 
     /**
      * `PDFHelper::FONT_BOLD` ('helveticaB') is the legacy spelling of the bold face, and
-     * UPGRADE.md promises it still works: whatever the style it is combined with and
+     * UPGRADE-8.0.md promises it still works: whatever the style it is combined with and
      * however it is capitalised, it must select exactly what `helvetica` plus "B" selects.
      */
     public function testTheLegacyBoldFamilyIsHelveticaBold(): void

@@ -1,17 +1,18 @@
 # Contributing
 
-This bundle follows the shared jonasarts Symfony-bundle conventions.
-**`registry2-bundle` is the canonical template**; this bundle is kept aligned
-with it and checked by `registry2-bundle/tools/drift-lint.sh`.
+This bundle follows the shared jonasarts package conventions. The **gold standard**
+lives in one place, the `CONTRIBUTING.md` of
+[registry2-bundle](https://github.com/jonasarts/registry2-bundle/blob/main/CONTRIBUTING.md#gold-standard-all-active-bundles),
+and `registry2-bundle/tools/drift-lint.sh` checks every package against it. This file
+lists only what is specific to this bundle and where it deviates.
 
-This file and `CLAUDE.md` are `export-ignore`d — they live in the repository, not
-in the Composer dist.
+This file and `CLAUDE.md` are `export-ignore`d — they live in the repository, not in the
+Composer dist.
 
 ## Requirements
 
-- PHP 8.2+ with the `ctype` and `mbstring` extensions. The floor is 8.2, not the
-  template's 8.3 - a deliberate deviation for this bundle (tc-lib-pdf itself
-  supports 8.2); PHPUnit therefore also allows 11, the newest on PHP 8.2
+- PHP 8.3+ with the `ctype` and `mbstring` extensions (and `gd` for the tests that
+  render bills); the CI matrix runs 8.3, 8.4 and 8.5
 - Composer 2
 
 No external services are needed for the test suites.
@@ -33,56 +34,31 @@ individually with `composer rector` / `composer cs`), review them with
 `git diff`, and run `composer check` before committing. CI only reports — it
 never pushes fixes back. The pre-commit hook (`.githooks/pre-commit`) blocks
 commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
-`composer normalize` after editing `composer.json`.
+`composer normalize` after editing `composer.json`. Details: [docs/test.md](docs/test.md).
 
-## Gold standard
+## Specific to this bundle
 
-- **composer.json**: no `version` field; `type: "symfony-bundle"`,
-  `minimum-stability: "stable"`, `prefer-stable: true`,
-  `config.sort-packages: true`. `require` lists `php`, `ext-ctype`,
-  `ext-mbstring`, `tecnickcom/tc-lib-pdf` and the `symfony/*` runtime components
-  at `^7.0 || ^8.0`. `symfony/yaml` is a **runtime** dependency (the bundle
-  imports `Resources/config/services.yaml`). Dev tooling pinned: PHPUnit
-  `^11.0 || ^12.0 || ^13.0` (see Requirements), php-cs-fixer `^3.95`,
-  phpstan `^2.0`, rector `^2.0`.
-  Field order/format is owned by `composer normalize`; the bundle must pass
-  `composer validate --strict` and `composer normalize --dry-run`.
-- **Layout**: tests in `tests/` (lowercase); PHPUnit config `phpunit.dist.xml`;
-  test suites `unit` (`tests/Unit`) and `integration` (`tests/Integration`).
-  - The test kernel overrides `getProjectDir()`, `getCacheDir()` and
-    `getLogDir()` to paths under `sys_get_temp_dir().'/tcpdf2-bundle/<key>'`,
-    where `<key>` hashes the checkout path, `PHP_VERSION` and the mtime of
-    `vendor/composer/installed.json`. Nothing may be written into the bundle
-    root, and a shared temp dir would let one checkout load a container compiled
-    by another (other PHP or Symfony version) and fail with missing classes.
-  - `phpunit.dist.xml` sets `failOnWarning`, `failOnDeprecation` and
-    `failOnRisky` - and no `ignoreIndirectDeprecations`, which would also hide
-    deprecations of the bundle's own API.
-  - The public `TCPDF` service is checked against the real container
-    (`self::$kernel->getContainer()`), not the test container (which also
-    exposes private services).
-- **Scripts**: `cs`, `cs-check`, `rector`, `rector-check`, `phpstan`,
-  `test` (= `phpunit --testsuite unit`), `test-integration`; additionally (local
-  to this bundle) `fix`, `check` and `hooks`.
-- **Docs**: `docs/index.md`, `01-install.md`, `02-basic-usage.md`,
-  `03-layout-helpers.md`, `docs/test.md`; changelog is the root `CHANGELOG.md`
-  (Keep a Changelog + SemVer).
-- **Class finality**: new classes are `final` (DTOs / value objects `final
-  readonly`), except abstract bases and documented extension points. Existing
-  non-final public classes get `@final since X.Y.0; extending this class is
-  deprecated, it will be final in 9.0.` plus a migration hint in a minor and
-  become `final` in the next major; a service gets an interface + service alias
-  first so it stays mockable. Rector's `FinalizeClassesWithoutChildrenRector`
-  stays off. `tests/Unit/FinalityConventionTest.php` sweeps `src/` and fails on a
-  concrete class that is neither final, `@final` nor a listed exception (the
-  bundle class; `TCPDF\TCPDF`, a documented extension point - see
-  docs/02-basic-usage.md), on an exception that is final or `@final`, and on an
-  exception that no longer exists.
-- **Dist hygiene**: dev/test/doc/CI/tooling files are kept out of the dist via
-  `.gitattributes export-ignore`. `composer.lock` is git-ignored.
-- **Security policy**: `SECURITY.md` (supported versions, how to report a
-  vulnerability) is user documentation and ships in the dist (not
-  `export-ignore`d).
+- **Package name**: `jonasarts/tcpdf2-bundle`, the successor of `jonasarts/tcpdf-bundle`
+  on the `tecnickcom/tc-lib-pdf` engine. Only the package name carries the `2`: the
+  namespace stays `jonasarts\Bundle\TCPDFBundle\`, so the two packages conflict.
+  `UPGRADE-8.0.md` is the migration path from `tcpdf-bundle` and between the 8.x
+  minors.
+- **composer.json**: `require` lists `php`, `ext-ctype`, `ext-mbstring`,
+  `jonasarts/swiss-qr-bill`, `tecnickcom/tc-lib-pdf` and the `symfony/*` runtime
+  components. The QR-bill rules live in `jonasarts/swiss-qr-bill`; never add them here.
+- **Config**: `config/services.php` registers the public `TCPDF` service. The bundle
+  keeps the config alias `tcpdf` and the package root as its path. The fonts and the
+  QR-bill images stay in `src/Resources/assets/` (resolved by `TCPDF::assetsPath()`).
+- **Finality**: `TCPDF\TCPDF` is a documented extension point (docs/02-basic-usage.md,
+  "Extending the service") and is never made final; the deprecated QR-bill wrappers are
+  removed in 9.0.
+- **Errors**: exceptions of `jonasarts/swiss-qr-bill` and of the engine pass through
+  unwrapped; PHPStan checks `TCPDFException` and `SwissQrBillException`.
+- **CI**: the unit suite runs lowest dependencies on every PHP version (it loads no
+  Symfony code); the integration suite only on PHP 8.3 (old contracts and components
+  raise PHP 8.4 deprecations in `vendor/`). A CI step checks that the QR-bill images are
+  committed and non-empty. `/tools` (the demo renderer) is covered by `cs-check` and
+  `rector-check` like `src` and `tests`.
 
 ## QR-bill assets
 
@@ -110,39 +86,11 @@ whose mock-ups are drawn 1:1 — distances can be measured off them directly.
 `/tools` is `export-ignore`d and is covered by `cs-check` and `rector-check`
 like `src` and `tests`.
 
-## CI gates
-
-`.github/workflows/ci.yml` enforces on every push/PR: `composer validate
---strict`, `composer normalize --dry-run`, `cs-check`, `rector-check`,
-`phpstan`, `composer-require-checker`, `composer-unused`, `composer audit`, the
-unit suite on a PHP 8.2-8.5 × highest/lowest matrix, and the integration suite
-on PHP 8.2-8.5 with highest and on 8.2/8.3 with lowest dependencies. Lowest deps
-(Symfony 7.0, old contracts) predate PHP 8.4 and raise deprecations inside
-`vendor/` there, which the strict PHPUnit config rightly fails on; the unit
-suite loads no Symfony code and runs lowest on every version.
-
-GitHub Actions are pinned to commit SHAs (version in a trailing comment) and
-the CI tools to exact versions, Composer included (`tools: composer:X.Y.Z`, not
-`composer:v2`: setup-php installs Composer in every job). Renovate keeps the pins
-current — `helpers:pinGitHubActionDigests` for the actions, one regex
-`customManagers` entry per setup-php tool (`composer`,
-`composer-require-checker`, `composer-unused`) — and waits 3 days
-(`minimumReleaseAge`) before it auto-merges an update. Every `actions/checkout`
-step sets `persist-credentials: false`: `composer update` runs third-party
-plugin code after the checkout, which must not find the `GITHUB_TOKEN` in
-`.git/config`.
-
-`composer-unused.php` ignores `symfony/yaml` — a real runtime dependency
-(loader-imported `services.yaml`) the tool cannot detect.
-
 ## Releasing
 
-1. Move the `CHANGELOG.md` `Unreleased` section to the new version.
-2. Ensure CI is green and the QR-bill assets are committed.
-3. For a new major, check backward compatibility and bump SemVer accordingly.
-4. Create the annotated tag on the release commit and push it; Packagist syncs
-   via webhook. No GitHub release is created — the tag and `CHANGELOG.md` are
-   the release record:
-   `git tag -a vX.Y.Z -m "Release X.Y.Z" <commit> && git push origin vX.Y.Z`
-5. Spot-check `composer archive` — the QR-bill assets are present, but no
-   `tests/`, `docs/`, CI/tooling configs, `CONTRIBUTING.md` or `CLAUDE.md`.
+As in the gold standard: move the `CHANGELOG.md` `Unreleased` section to the new
+version, make sure CI is green (including the backward-compatibility job) and the
+QR-bill assets are committed, then create and push the annotated tag (no GitHub
+release): `git tag -a vX.Y.Z -m "Release X.Y.Z" <commit> && git push origin vX.Y.Z`.
+Spot-check `composer archive` — the QR-bill assets are present, but no `tests/`,
+`docs/`, CI/tooling configs, `CONTRIBUTING.md` or `CLAUDE.md`.

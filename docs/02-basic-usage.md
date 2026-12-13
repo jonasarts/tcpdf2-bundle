@@ -1,5 +1,4 @@
-Using the bundle
-================
+# Using the bundle
 
 The service is just a wrapper to the TCPDF class. You can call on it any method provided by the TCPDF class.
 
@@ -131,7 +130,7 @@ Things to know:
   use them.
 - **Headers and footers are closures**, registered with `registerHeader()` /
   `registerFooter()` — there is no `Header()` / `Footer()` to override (see
-  [UPGRADE.md](../UPGRADE.md)).
+  [UPGRADE-8.0.md](../UPGRADE-8.0.md)).
 - **The factories build the base class.** `createA3()` … `createA6()` return a `TCPDF`,
   also when called on your subclass; instantiate your class with `new`.
 - **Overriding a drawing method changes the bundle's output too.** The QR-bill and the

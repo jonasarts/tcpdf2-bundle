@@ -16,7 +16,7 @@ installed side by side.
 engine; **this bundle carries the tc-lib-pdf one**. The migration landed in 8.1.0:
 `TCPDF` extends `Com\Tecnick\Pdf\Tcpdf`, and the legacy surface is gone — no
 `\TCPDF` base class, no `Header()`/`Footer()` overrides, no `Cell()`/`MultiCell()`,
-no cursor. Consumers coming from `tcpdf-bundle` follow `UPGRADE.md`; keep it
+no cursor. Consumers coming from `tcpdf-bundle` follow `UPGRADE-8.0.md`; keep it
 accurate, it is the only migration path there is.
 
 ## Always
@@ -25,8 +25,8 @@ accurate, it is the only migration path there is.
   `composer validate --strict`. `composer normalize` owns field order/format.
 - Keep `require` minimal and correct: `php`, `ext-ctype`, `ext-mbstring`,
   `jonasarts/swiss-qr-bill` (`^1.0`), `tecnickcom/tc-lib-pdf` and the `symfony/*`
-  components used at runtime, at `^7.0 || ^8.0`. `symfony/yaml` stays in `require`
-  (the bundle imports `Resources/config/services.yaml`).
+  components used at runtime, at `^7.4 || ^8.0`. Services are configured in
+  `config/services.php` (never YAML/XML).
 - The QR-bill rules (payload, references, accounts, field limits, print forms) live
   in `jonasarts/swiss-qr-bill` since 8.6.0. The bundle keeps layout and drawing, and
   the old classes (`Esr\QrPayload`, `Esr\EsrParty`, `Esr\EsrBill`, `Enum\EsrMode`,
@@ -54,22 +54,22 @@ accurate, it is the only migration path there is.
 
 ## Conventions
 
-- Test suites: `unit` (`tests/Unit`) and `integration` (`tests/Integration`,
-  boots a test kernel). `composer test` = unit; `composer test-integration` =
-  integration.
+- Tests: `tests/Unit`, `tests/Integration` (boots a test kernel) and
+  `tests/Support` (kernels, doubles, helpers); the suites `unit` and
+  `integration` select their directory. `composer test` = unit;
+  `composer test-integration` = integration.
 - The `TCPDF` service is `public: true` (BC: fetchable by id / injectable).
-- `composer-unused.php` ignores `symfony/yaml` (real but undetectable runtime dep).
-- Docs: `docs/index.md`, numbered topics (contiguous), `docs/test.md`. Changelog
-  is the root `CHANGELOG.md` (Keep a Changelog + SemVer); top section is
-  `Unreleased` until tagged.
+- Docs: `docs/index.md`, numbered topics (contiguous), `docs/test.md`; every
+  heading in ATX (`#`). Upgrade guides are `UPGRADE-X.0.md` at the root
+  (`UPGRADE-8.0.md` covers 8.x and the move from `tcpdf-bundle`; 9.0 gets its own).
+  Changelog is the root `CHANGELOG.md` (Keep a Changelog + SemVer); top section is
+  `Unreleased` until tagged; a planned major adds `Next release: X.0.0`.
+- Every PHP file starts with the shared file header, kept by PHP-CS-Fixer's
+  `header_comment`. Rector skips `RenameMethodRector` in `tests/`.
 - New dev/test/doc artifacts must be added to `.gitattributes` as `export-ignore`.
-- **PHP floor: 8.2** — a deliberate deviation from the template's 8.3. tc-lib-pdf
-  itself supports 8.2, and this bundle keeps it until decided otherwise. Do not
-  raise it. Consequences: PHPUnit stays at `^11.0 || ^12.0 || ^13.0` (11 is the
-  newest on 8.2; drift-lint carries the documented exception), Rector targets
-  `php82` and PHPStan checks `phpVersion` 80200-80500 — no typed class constants
-  (8.3) and no `new Foo()->bar()` without parentheses (8.4), in `src/`, `tests/`
-  or the tool configs.
+- **PHP floor: 8.3**, as the template. PHPUnit `^12.0 || ^13.0`, Rector targets
+  `php83` and PHPStan checks `phpVersion` 80300-80500 — no `new Foo()->bar()`
+  without parentheses (8.4), in `src/`, `tests/` or the tool configs.
 - A test kernel must override `getProjectDir()` (plus `getCacheDir()` /
   `getLogDir()`) to a `sys_get_temp_dir()` path, so nothing (e.g. FrameworkBundle's
   debug dump `config/reference.php`) is written into the bundle root. The path is
@@ -82,6 +82,12 @@ accurate, it is the only migration path there is.
   current (`helpers:pinGitHubActionDigests` for actions, one regex
   `customManagers` entry per setup-php tool) with a 3-day `minimumReleaseAge`
   before auto-merge. Never switch back to floating tags.
+- CI: unit tests on PHP 8.3–8.5 with highest and lowest dependencies;
+  integration tests on 8.3–8.5 with highest and on 8.3 with lowest. The `bc` job
+  (verbatim from registry2) checks backward compatibility against the latest
+  `vX.Y.Z` tag; never silence a finding - restore compatibility or plan the
+  major. `.editorconfig`, `.gitignore`, `renovate.json`, `.claude/settings.json`
+  and `.githooks/pre-commit` are byte-identical to registry2's copies.
 - CI: every `actions/checkout` step has `with: { persist-credentials: false }`
   (`composer update` runs third-party plugin code after the checkout; it must
   not find the `GITHUB_TOKEN` in `.git/config`).

@@ -19,6 +19,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- PHP 8.3 or newer (was 8.2; PHP 8.2 reaches its end of life on 31 December
+  2026). On PHP 8.2, Composer keeps installing 8.6. PHPUnit `^12.0 || ^13.0`.
+- Symfony `^7.4 || ^8.0` (was `^7.0 || ^8.0`): Symfony 7.0-7.3 are out of
+  support; 7.4 is the LTS line.
+- The service is configured in `config/services.php` (was
+  `src/Resources/config/services.yaml`), so `symfony/yaml` is no longer a
+  dependency.
+- `UPGRADE.md` is now `UPGRADE-8.0.md`.
+- Tests: the test kernels moved to `tests/Support`.
+- Every PHP file carries the same file header (kept by PHP-CS-Fixer's
+  `header_comment`); docs headings are all ATX (`#`).
+- CI: PHP 8.3-8.5, and a backward-compatibility job
+  (`roave/backward-compatibility-check`) compares the public API with the
+  latest release tag.
 - PHPStan checks the documented error surface: every method declares, with
   `@throws`, the bundle's own exceptions and those of `jonasarts/swiss-qr-bill` it
   passes through. The docs of `Address::combined()` / `structured()`,
