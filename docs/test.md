@@ -200,7 +200,7 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 
 | Job | PHP | Dependencies |
 |-----|-----|--------------|
-| Quality gates: validate, normalize, PHPStan, `rector-check`, `cs-check`, `composer-require-checker`, `composer-unused`, `composer audit` | 8.4 | highest |
+| Quality gates: validate, normalize, PHPStan (level `max`, `src/` and `tests/`), `rector-check`, `cs-check`, `composer-require-checker`, `composer-unused`, `composer audit` | 8.4 | highest |
 | `composer test` (unit) | 8.2, 8.3, 8.4, 8.5 | highest and lowest |
 | `composer test-integration` | 8.2, 8.3, 8.4, 8.5 | highest; lowest on 8.2 and 8.3 |
 

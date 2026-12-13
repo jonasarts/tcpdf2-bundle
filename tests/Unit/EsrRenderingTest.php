@@ -223,18 +223,20 @@ final class EsrRenderingTest extends TestCase
             }
         }
 
+        $receiptBoxTop = $boxTops['27'] ?? null;
+        $paymentBoxTop = $boxTops['78'] ?? null;
         $this->assertNotNull($labelRow);
-        $this->assertArrayHasKey('27', $boxTops);
-        $this->assertArrayHasKey('78', $boxTops);
+        $this->assertNotNull($receiptBoxTop, 'receipt amount field drawn');
+        $this->assertNotNull($paymentBoxTop, 'payment amount field drawn');
 
         $this->assertSame(
             EsrLayout::RECEIPT_AMOUNT_BOX_OFFSET_Y,
-            round($boxTops['27'] - $labelRow, 2),
+            round($receiptBoxTop - $labelRow, 2),
             'the receipt field starts level with the label row',
         );
         $this->assertSame(
             EsrLayout::PAYMENT_AMOUNT_BOX_OFFSET_Y,
-            round($boxTops['78'] - $labelRow, 2),
+            round($paymentBoxTop - $labelRow, 2),
             'the payment field starts a line lower, beside "CHF"',
         );
     }
@@ -303,10 +305,11 @@ final class EsrRenderingTest extends TestCase
         }
 
         foreach (['5.000' => 4.374, '118.000' => 5.468] as $x => $expected) {
-            $this->assertArrayHasKey($x, $fieldTops);
+            $fieldTop = $fieldTops[$x] ?? null;
+            $this->assertNotNull($fieldTop, sprintf('payer field drawn at x %s', $x));
             $this->assertSame(
                 $expected,
-                round($fieldTops[$x] - $headingRows[$x], 3),
+                round($fieldTop - $headingRows[$x], 3),
                 sprintf('the payer field clears its heading at x %s', $x),
             );
         }
@@ -363,7 +366,9 @@ final class EsrRenderingTest extends TestCase
 
         $rows = array_filter($this->drawnRowsAt($pdf, $columnX), static fn (float $y): bool => $y >= $blocksTop);
 
-        $this->assertNotSame([], $rows);
+        if ([] === $rows) {
+            $this->fail('nothing drawn below the blocks');
+        }
 
         $used = max($rows) - $blocksTop;
 

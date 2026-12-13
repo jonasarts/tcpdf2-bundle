@@ -30,7 +30,7 @@ class EnumTest extends TestCase
         $this->assertSame('S', EsrMode::MODE_S->value);
         $this->assertSame('K', EsrMode::MODE_K->value);
         $this->assertSame(EsrMode::MODE_S, EsrMode::from('S'));
-        $this->assertNull(EsrMode::tryFrom('X'));
+        $this->assertSame(['S', 'K'], array_column(EsrMode::cases(), 'value'));
     }
 
     public function testAlignValues(): void

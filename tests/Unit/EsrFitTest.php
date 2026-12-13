@@ -251,7 +251,10 @@ final class EsrFitTest extends TestCase
         }
 
         $this->assertStringEndsWith(self::ELLIPSIS, $printed, $case.': shortened message');
-        $this->assertStringStartsWith(substr($printed, 0, -\strlen(self::ELLIPSIS)), $expected, $case.': shortened message is a prefix');
+        $kept = substr($printed, 0, -\strlen(self::ELLIPSIS));
+        if ('' !== $kept) {
+            $this->assertStringStartsWith($kept, $expected, $case.': shortened message is a prefix');
+        }
     }
 
     /**

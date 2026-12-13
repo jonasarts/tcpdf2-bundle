@@ -73,9 +73,12 @@ final class TracingTCPDF extends TCPDF
      * Recorded *and* delegated: the document keeps the selected font in a private property
      * that `addPage()` reads back, so a double that only records would leave it
      * uninitialised. Nothing reaches the page while no page has been started.
+     *
+     * The defaults repeat the parent's: its DEFAULT_FONT_* constants are private, so
+     * `self::DEFAULT_FONT_FAMILY` here would be an undefined constant once a default is used.
      */
     #[Override]
-    public function setFont(string $family = self::DEFAULT_FONT_FAMILY, string $style = '', float $size = self::DEFAULT_FONT_SIZE): void
+    public function setFont(string $family = 'helvetica', string $style = '', float $size = 10.0): void
     {
         $this->record('setFont', $family, $style, $size);
 

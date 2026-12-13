@@ -21,6 +21,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrBill;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrParty;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
+use jonasarts\Bundle\TCPDFBundle\Tests\Support\EsrArgumentTypes;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -31,6 +32,9 @@ use Throwable;
  *
  * Drawing itself is stubbed here - what is under test is when a page is started and which
  * input is rejected, not where anything lands.
+ *
+ * @phpstan-import-type EsrArguments from EsrArgumentTypes
+ * @phpstan-import-type EsrArgumentsOverride from EsrArgumentTypes
  */
 final class EsrEntryPointsTest extends TestCase
 {
@@ -171,14 +175,15 @@ final class EsrEntryPointsTest extends TestCase
 
         $recipient = Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
         $payer = Address::structured('Pia Rutschmann', 'Grosse Marktgasse', '28', '9400', 'Rorschach', 'CH');
-        $payment = static fn (array $override): EsrPayment => new EsrPayment(...[
-            'mode' => EsrMode::MODE_S,
-            'qrIban' => 'CH4431999123000889012',
-            'iban' => 'CH5800791123000889012',
-            'amount' => 199700,
-            'reference' => '210000000003139471430009017',
-            ...$override,
-        ]);
+        $payment = static fn (?string $assetSchere = null, ?string $assetKreuz = null): EsrPayment => new EsrPayment(
+            mode: EsrMode::MODE_S,
+            qrIban: 'CH4431999123000889012',
+            iban: 'CH5800791123000889012',
+            amount: 199700,
+            reference: '210000000003139471430009017',
+            assetSchere: $assetSchere,
+            assetKreuz: $assetKreuz,
+        );
 
         $cases = [];
         foreach ($positionalRejections as $reason => $override) {
@@ -187,8 +192,8 @@ final class EsrEntryPointsTest extends TestCase
         }
 
         foreach ($typedRejections as $reason => $override) {
-            $cases['addEsrPaymentFooter(), '.$reason] = static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentFooter($payment($override), $recipient, $payer);
-            $cases['addEsrPaymentPage(), '.$reason] = static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentPage($payment($override), $recipient, $payer);
+            $cases['addEsrPaymentFooter(), '.$reason] = static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentFooter($payment(...$override), $recipient, $payer);
+            $cases['addEsrPaymentPage(), '.$reason] = static fn (TracingTCPDF $pdf) => $pdf->addEsrPaymentPage($payment(...$override), $recipient, $payer);
         }
 
         foreach ($cases as $case => $call) {
@@ -219,7 +224,7 @@ final class EsrEntryPointsTest extends TestCase
     /**
      * The positional entry point checks the length only - see PDFHelper::assertCountryCode().
      *
-     * @param array<string, string> $override
+     * @param EsrArgumentsOverride $override
      */
     #[DataProvider('countryCodeProvider')]
     public function testCountryCodesAreValidated(array $override, string $expectedMessage): void
@@ -231,7 +236,7 @@ final class EsrEntryPointsTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{0: array<string, string>, 1: string}>
+     * @return iterable<string, array{0: EsrArgumentsOverride, 1: string}>
      */
     public static function countryCodeProvider(): iterable
     {
@@ -381,7 +386,7 @@ final class EsrEntryPointsTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @return EsrArguments
      */
     private function arguments(): array
     {

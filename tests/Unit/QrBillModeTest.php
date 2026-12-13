@@ -19,6 +19,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
+use jonasarts\Bundle\TCPDFBundle\Tests\Support\EsrArgumentTypes;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
 use jonasarts\SwissQrBill\AddressType;
 use jonasarts\SwissQrBill\Exception\InvalidQrBill;
@@ -35,6 +36,9 @@ use PHPUnit\Framework\TestCase;
  * {@see InvalidQrBill} with the violation list, before a page is started or anything is
  * drawn (the 8.5.1 rule). The lenient mode is the 8.5 behaviour, which the rest of the
  * suite pins unchanged.
+ *
+ * @phpstan-import-type EsrArguments from EsrArgumentTypes
+ * @phpstan-import-type EsrArgumentsOverride from EsrArgumentTypes
  */
 final class QrBillModeTest extends TestCase
 {
@@ -43,7 +47,7 @@ final class QrBillModeTest extends TestCase
      * mode chosen per call and per document. The group `currency` cannot be reached: the
      * bundle bills in CHF only.
      *
-     * @param array<string, mixed> $override
+     * @param EsrArgumentsOverride $override
      */
     #[DataProvider('violationProvider')]
     public function testStrictModeRejectsTheBillBeforeAnythingIsDrawn(array $override, string $code): void
@@ -77,7 +81,7 @@ final class QrBillModeTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{0: array<string, mixed>, 1: string}>
+     * @return iterable<string, array{0: EsrArgumentsOverride, 1: string}>
      */
     public static function violationProvider(): iterable
     {
@@ -241,24 +245,37 @@ final class QrBillModeTest extends TestCase
     }
 
     /**
-     * @return array<string, Closure(TracingTCPDF, array<string, mixed>, ?Mode): void>
+     * @return array<string, Closure(TracingTCPDF, EsrArguments, ?Mode): void>
      */
     private function entryPoints(): array
     {
         return [
-            'PDFHelper::addQrCodeEsr()' => static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => PDFHelper::addQrCodeEsr($pdf, ...[...$arguments, 'qrBillMode' => $mode]),
-            'TCPDF::addQrCodeEsrFooter()' => static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => $pdf->addQrCodeEsrFooter(...[...$arguments, 'qrBillMode' => $mode]),
-            'TCPDF::addQrCodeEsrPage()' => static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => $pdf->addQrCodeEsrPage(...[...$arguments, 'qrBillMode' => $mode]),
-            'PDFHelper::addEsrPayment()' => static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => PDFHelper::addEsrPayment($pdf, ...[...self::typed($arguments), 'qrBillMode' => $mode]),
-            'TCPDF::addEsrPaymentFooter()' => static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => $pdf->addEsrPaymentFooter(...[...self::typed($arguments), 'qrBillMode' => $mode]),
-            'TCPDF::addEsrPaymentPage()' => static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => $pdf->addEsrPaymentPage(...[...self::typed($arguments), 'qrBillMode' => $mode]),
+            'PDFHelper::addQrCodeEsr()' => $this->entryPoint(static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => PDFHelper::addQrCodeEsr($pdf, ...[...$arguments, 'qrBillMode' => $mode])),
+            'TCPDF::addQrCodeEsrFooter()' => $this->entryPoint(static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => $pdf->addQrCodeEsrFooter(...[...$arguments, 'qrBillMode' => $mode])),
+            'TCPDF::addQrCodeEsrPage()' => $this->entryPoint(static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => $pdf->addQrCodeEsrPage(...[...$arguments, 'qrBillMode' => $mode])),
+            'PDFHelper::addEsrPayment()' => $this->entryPoint(static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => PDFHelper::addEsrPayment($pdf, ...[...self::typed($arguments), 'qrBillMode' => $mode])),
+            'TCPDF::addEsrPaymentFooter()' => $this->entryPoint(static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => $pdf->addEsrPaymentFooter(...[...self::typed($arguments), 'qrBillMode' => $mode])),
+            'TCPDF::addEsrPaymentPage()' => $this->entryPoint(static fn (TracingTCPDF $pdf, array $arguments, ?Mode $mode) => $pdf->addEsrPaymentPage(...[...self::typed($arguments), 'qrBillMode' => $mode])),
         ];
+    }
+
+    /**
+     * Passes $call through, typed: the closures above get their EsrArguments parameter
+     * type from here.
+     *
+     * @param Closure(TracingTCPDF, EsrArguments, ?Mode): void $call
+     *
+     * @return Closure(TracingTCPDF, EsrArguments, ?Mode): void
+     */
+    private function entryPoint(Closure $call): Closure
+    {
+        return $call;
     }
 
     /**
      * The same bill for the typed entry points.
      *
-     * @param array<string, mixed> $a
+     * @param EsrArguments $a
      *
      * @return array{0: EsrPayment, 1: Address, 2: Address}
      */
@@ -283,7 +300,7 @@ final class QrBillModeTest extends TestCase
     /**
      * A bill that is valid by the standard: the positional arguments of the entry points.
      *
-     * @return array<string, mixed>
+     * @return EsrArguments
      */
     private static function arguments(): array
     {

@@ -84,6 +84,8 @@ accurate, it is the only migration path there is.
   own API); instead exclude a lowest-deps job only where the old dependencies are
   shown to raise deprecations inside `vendor/` only. The CI matrix states each
   exclusion and why.
+- PHPStan runs on `level: max` over `src` and `tests`. Never add a baseline or
+  lower the level; fix findings.
 - Class finality: new classes are `final` unless built for extension (abstract
   bases, documented extension points). DTOs / value objects are `final readonly`.
   An existing non-final public class is never made `final` in a minor: mark it

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- PHPStan analyses `src` and `tests` on level `max` (was: `src` on level 8).
+  The test code is typed accordingly; the positional QR-bill arguments the
+  tests spread into the entry points have a shared array shape
+  (`tests/Support/EsrArgumentTypes.php`).
+
+### Fixed
+
+- Test double `TracingTCPDF::setFont()` named the parent's private
+  `DEFAULT_FONT_*` constants as defaults, which fails as soon as a default is
+  used; it repeats the values now.
+
 ## [8.6.0] - 2026-12-13
 
 ### Changed

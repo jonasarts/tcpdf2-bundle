@@ -69,8 +69,9 @@ class HeaderFooterTest extends TestCase
     public function testReturnedContentIsEmitted(): void
     {
         $pdf = new TCPDF();
-        $pdf->registerHeader(fn (): string => $this->getTextCell('KOPF', -1, 20, 10, 60, 5));
-        $pdf->registerFooter(fn (): string => $this->getTextCell('FUSS', -1, 20, 280, 60, 5));
+        // the binding is covered above; these return content built on the captured document
+        $pdf->registerHeader(static fn (): string => $pdf->getTextCell('KOPF', -1, 20, 10, 60, 5));
+        $pdf->registerFooter(static fn (): string => $pdf->getTextCell('FUSS', -1, 20, 280, 60, 5));
 
         $pdf->addPage();
         $pdf->addPage();

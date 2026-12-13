@@ -17,6 +17,7 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
+use jonasarts\Bundle\TCPDFBundle\Tests\Support\EsrArgumentTypes;
 use jonasarts\Bundle\TCPDFBundle\Tests\Support\TracingTCPDF;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -38,13 +39,15 @@ use PHPUnit\Framework\TestCase;
  *     UPDATE_ESR_GOLDEN=1 vendor/bin/phpunit --testsuite unit --filter EsrLayoutTest
  *
  * then review the resulting diff. Never run it to "make the test pass".
+ *
+ * @phpstan-import-type EsrArguments from EsrArgumentTypes
  */
 final class EsrLayoutTest extends TestCase
 {
     private const FIXTURE_DIR = __DIR__.'/../fixtures';
 
     /**
-     * @return iterable<string, array{0: string, 1: array<string, mixed>}>
+     * @return iterable<string, array{0: string, 1: EsrArguments}>
      */
     public static function scenarioProvider(): iterable
     {
@@ -185,7 +188,7 @@ final class EsrLayoutTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $arguments
+     * @param EsrArguments $arguments
      */
     #[DataProvider('scenarioProvider')]
     public function testEsrLayoutMatchesGolden(string $fixture, array $arguments): void

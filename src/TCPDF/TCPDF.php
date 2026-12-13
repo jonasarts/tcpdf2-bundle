@@ -53,6 +53,8 @@ use ReflectionFunction;
  * The two meet where an application brings its own fonts: that directory has to be named
  * twice, once as `K_PATH_FONTS` so the lookup finds it and once as an extra allowed path so
  * the sandbox permits reading it.
+ *
+ * @phpstan-import-type TBBox from \Com\Tecnick\Pdf\Base
  */
 class TCPDF extends BaseTcpdf
 {
@@ -599,6 +601,8 @@ class TCPDF extends BaseTcpdf
 
         $top = 0.0;
         $probe->getHTMLCell($html, 0, $top, $width, 0);
+        // documented upstream as TBBox, but its Text class does not import that alias
+        /** @var TBBox $box */
         $box = $probe->getLastBBox();
 
         return max(0.0, ($box['y'] + $box['h']) - $top);

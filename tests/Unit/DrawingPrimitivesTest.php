@@ -244,7 +244,10 @@ final class DrawingPrimitivesTest extends TestCase
         $pdf->addPage();
         $pdf->startTrace();
 
-        PDFHelper::addDebugGrid($pdf);
+        // addDebugGrid() takes the document by reference (TCPDF &$pdf); hand it a copy of
+        // the handle, so $pdf keeps its TracingTCPDF type for the assertions
+        $document = $pdf;
+        PDFHelper::addDebugGrid($document);
 
         $this->assertCount(22 + 30, $pdf->trace);
         $this->assertSame('drawRect(0.000, 0.000, 10.000, 10.000, 0.250, "black")', $pdf->trace[0]);
