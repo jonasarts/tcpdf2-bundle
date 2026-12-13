@@ -147,7 +147,9 @@ abstract class PDFHelper
     }
 
     /**
-     * Render a Swiss QR-bill (ESR) payment part + receipt at the bottom of the page.
+     * Render a Swiss QR-bill (ESR) payment part + receipt at the bottom of the page,
+     * left-aligned. A page narrower than the bill's 210 mm cuts it off: deprecated, it
+     * throws in 9.0.
      *
      * @param EsrMode|AddressType|string $mode       the address type: "S" or "K"
      * @param Mode|null                  $qrBillMode strict or lenient; null for the document's

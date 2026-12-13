@@ -83,6 +83,10 @@ Swiss QR-bill logic:
 - `EsrRenderingTest` — renders complete bills through the real engine. The golden test
   stubs the barcode, images and HTML renderer, so it would stay green even if none of them
   worked; this one actually produces a PDF.
+- `EsrPlacementTest` — where the bill lands: swept over every format and orientation
+  the document offers, through the footer, the page variant and the static helper; on a
+  page that holds it, the bill is the A4-portrait bill moved with the bottom edge of the
+  page, left-aligned; on a narrower page it raises a deprecation.
 - `EsrEntryPointsTest` — page-break behaviour of the footer/page variants and the
   validation contracts (mode, country codes, assets that are missing, not images,
   outside the allowed paths or not importable), each rejected before a page is started

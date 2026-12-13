@@ -25,8 +25,9 @@ use Override;
  * calls. That is what a golden-file regression on a long layout routine needs: the
  * sequence itself is the contract.
  *
- * Nothing is emitted into a real document, so no page has to be started and no font has
- * to be resolved.
+ * Nothing is emitted into a real document and no font has to be resolved. A page has to
+ * be started all the same, as on a real document: the QR-bill is placed against the
+ * bottom edge of the current page.
  */
 final class TracingTCPDF extends TCPDF
 {

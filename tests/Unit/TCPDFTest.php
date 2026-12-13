@@ -13,11 +13,11 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
-use Closure;
 use Com\Tecnick\Pdf\Image\Exception as ImageException;
 use Com\Tecnick\Pdf\Tcpdf as BaseTcpdf;
 use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
+use jonasarts\Bundle\TCPDFBundle\Tests\Support\CollectsDeprecations;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,6 +25,8 @@ use PHPUnit\Framework\TestCase;
  */
 class TCPDFTest extends TestCase
 {
+    use CollectsDeprecations;
+
     public function testClass(): void
     {
         $pdf = new TCPDF();
@@ -218,8 +220,6 @@ class TCPDFTest extends TestCase
      * A directory outside the document's default allowed paths. Without "..": the engine
      * compares the path of a file as given with the allowed paths.
      */
-    private const INSUPPRESSIBLE_LEVELS = \E_ERROR | \E_PARSE | \E_CORE_ERROR | \E_COMPILE_ERROR | \E_USER_ERROR | \E_RECOVERABLE_ERROR;
-
     private static function allowedFixtures(): string
     {
         return \dirname(__DIR__).'/fixtures/allowed';
@@ -235,39 +235,5 @@ class TCPDFTest extends TestCase
         } catch (ImageException $imageException) {
             $this->assertSame('Unable to read image file: '.$image, $imageException->getMessage());
         }
-    }
-
-    /**
-     * The deprecations raised while $call ran. Each must be an E_USER_DEPRECATED raised
-     * silenced (with `@`), as Symfony does, so it reaches the deprecation log and not the
-     * output.
-     *
-     * @return list<string>
-     */
-    private function deprecations(Closure $call): array
-    {
-        $raised = [];
-        set_error_handler(static function (int $level, string $message) use (&$raised): bool {
-            // `@` leaves only the levels it cannot suppress; not error_reporting() &
-            // E_USER_DEPRECATED, because PHPUnit lowers the level while a test runs
-            $raised[] = [$level, 0 === (error_reporting() & ~self::INSUPPRESSIBLE_LEVELS), $message];
-
-            return true;
-        });
-
-        try {
-            $call();
-        } finally {
-            restore_error_handler();
-        }
-
-        $messages = [];
-        foreach ($raised as [$level, $silenced, $message]) {
-            $this->assertSame(\E_USER_DEPRECATED, $level, $message);
-            $this->assertTrue($silenced, 'not silenced: '.$message);
-            $messages[] = $message;
-        }
-
-        return $messages;
     }
 }

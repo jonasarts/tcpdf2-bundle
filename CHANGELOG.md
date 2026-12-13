@@ -42,9 +42,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   empty or does not resolve is still ignored, but raises a silenced
   `E_USER_DEPRECATED`, once, where the document is built; it throws
   `Exception\InvalidArgumentException` in 9.0.
+- Drawing a QR-bill on a page narrower than its 210 mm (A5 portrait, A6) cuts
+  it off. It is still drawn, but raises a silenced `E_USER_DEPRECATED`; it
+  throws `Exception\InvalidArgumentException` in 9.0.
 
 ### Fixed
 
+- The QR-bill sits at the bottom edge of the page it is drawn on, left-aligned,
+  on every page that holds it. It used to be drawn at the coordinates of A4
+  portrait on any page (fold line at 192 mm): in the middle of an A3 page,
+  partly or wholly below the edge of A4 landscape and A5 landscape. On A4
+  portrait nothing changes.
 - A QR-bill asset (`asset_schere` / `asset_kreuz`, `EsrPayment::$assetSchere` /
   `$assetKreuz`) that exists but that the document cannot draw - not an image,
   outside the document's allowed paths, or an image the engine cannot import -

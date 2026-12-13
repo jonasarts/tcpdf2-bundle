@@ -194,6 +194,7 @@ final class EsrLayoutTest extends TestCase
     public function testEsrLayoutMatchesGolden(string $fixture, array $arguments): void
     {
         $pdf = new TracingTCPDF();
+        $pdf->addPage();
         $pdf->startTrace();
 
         // the provider keys are the parameter names - spread as named arguments
@@ -210,6 +211,7 @@ final class EsrLayoutTest extends TestCase
     public function testDtoPathDrawsTheSameAsThePositionalPath(): void
     {
         $positional = new TracingTCPDF();
+        $positional->addPage();
         $positional->startTrace();
         PDFHelper::addQrCodeEsr(
             $positional,
@@ -224,6 +226,7 @@ final class EsrLayoutTest extends TestCase
         );
 
         $dto = new TracingTCPDF();
+        $dto->addPage();
         $dto->startTrace();
         PDFHelper::addEsrPayment(
             $dto,

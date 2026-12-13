@@ -128,6 +128,7 @@ final class EsrRenderingTest extends TestCase
     {
         $pdf = new TracingTCPDF();
         $pdf->setEsrOuterBorder(7.0);
+        $pdf->addPage();
         $pdf->startTrace();
 
         PDFHelper::addEsrPayment(
@@ -152,6 +153,7 @@ final class EsrRenderingTest extends TestCase
         foreach ([5.0, 7.0] as $border) {
             $pdf = new TracingTCPDF();
             $pdf->setEsrOuterBorder($border);
+            $pdf->addPage();
             $pdf->startTrace();
 
             $pdf->drawCornerRect(EsrLayout::MARGIN, 100, EsrLayout::RECEIPT_PAYER_BOX_WIDTH, EsrLayout::RECEIPT_PAYER_BOX_HEIGHT);
@@ -199,6 +201,7 @@ final class EsrRenderingTest extends TestCase
     public function testAmountFieldsSitWhereTheStyleGuidePutsThem(): void
     {
         $pdf = new TracingTCPDF();
+        $pdf->addPage();
         $pdf->startTrace();
 
         PDFHelper::addEsrPayment(
@@ -259,6 +262,7 @@ final class EsrRenderingTest extends TestCase
     public function testLabelsAndFieldsAreNotSetTightAgainstTheirValues(): void
     {
         $pdf = new TracingTCPDF();
+        $pdf->addPage();
         $pdf->startTrace();
 
         PDFHelper::addEsrPayment(
@@ -355,6 +359,7 @@ final class EsrRenderingTest extends TestCase
     public function testInfoBlocksStayInsideTheirReservedHeight(float $columnX, float $blocksTop, float $reserved): void
     {
         $pdf = new TracingTCPDF();
+        $pdf->addPage();
         $pdf->startTrace();
 
         PDFHelper::addEsrPayment(
@@ -407,6 +412,7 @@ final class EsrRenderingTest extends TestCase
     public function testInfoBlockAdvancesAreTheOnesCalibratedAgainstTheReference(): void
     {
         $pdf = new TracingTCPDF();
+        $pdf->addPage();
         $pdf->startTrace();
 
         PDFHelper::addEsrPayment(

@@ -18,7 +18,10 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use jonasarts\SwissQrBill\QrBill;
 
 /**
- * Draws a Swiss QR-bill into the bottom 105 mm of the current page.
+ * Draws a Swiss QR-bill into the bottom 105 mm of the current page, left-aligned.
+ *
+ * The layout constants of {@see EsrLayout} describe the bill on A4 portrait; on any other
+ * page the bill keeps its x coordinates and moves with the bottom edge of the page.
  *
  * This is the rendering core. Everything it needs has already been decided by the time it
  * is called: the values are normalised and the payload is built by {@see QrBill} of
@@ -53,14 +56,35 @@ abstract class EsrBillRenderer
         }
 
         $outerBorder = $pdf->getEsrOuterBorder();
+        $top = self::top($pdf);
 
         // Lines are measured on a document of their own while the layout is decided, so
         // trying a size leaves no font switch behind in the bill's content stream.
         $probe = new TCPDF();
 
-        self::drawSeparators($pdf, $scissorsAsset, $outerBorder);
-        self::drawReceipt($pdf, $probe, $bill, $outerBorder);
-        self::drawPaymentPart($pdf, $probe, $bill, $crossAsset, $outerBorder);
+        self::drawSeparators($pdf, $top, $scissorsAsset, $outerBorder);
+        self::drawReceipt($pdf, $probe, $top, $bill, $outerBorder);
+        self::drawPaymentPart($pdf, $probe, $top, $bill, $crossAsset, $outerBorder);
+    }
+
+    /**
+     * Y of the fold line on the current page: the bill ends at the bottom edge.
+     *
+     * A page narrower than the bill cuts it off. Drawing it there is deprecated, not
+     * rejected, because 8.6 drew it; it throws in 9.0.
+     */
+    private static function top(TCPDF $pdf): float
+    {
+        // the engine keeps the page size in points, so 297 mm come back as 297.00008
+        $width = round($pdf->getPageWidth(), 2);
+        $height = round($pdf->getPageHeight(), 2);
+
+        if ($width < EsrLayout::A4_WIDTH) {
+            // silenced, as Symfony does: it reaches the deprecation log, not the output
+            @trigger_error(sprintf('Since jonasarts/tcpdf2-bundle 8.7: a QR-bill drawn on a page %s mm wide is cut off, it needs %s mm; this will throw a %s in 9.0.', $width, EsrLayout::A4_WIDTH, InvalidArgumentException::class), \E_USER_DEPRECATED);
+        }
+
+        return $height - EsrLayout::PART_HEIGHT;
     }
 
     /**
@@ -68,12 +92,12 @@ abstract class EsrBillRenderer
      *
      * @throws InvalidArgumentException if the scissors asset is not an image
      */
-    private static function drawSeparators(TCPDF $pdf, string $scissorsAsset, float $outerBorder): void
+    private static function drawSeparators(TCPDF $pdf, float $top, string $scissorsAsset, float $outerBorder): void
     {
-        $y = EsrLayout::TOP;
+        $y = $top;
 
         $pdf->drawLine(0, $y, EsrLayout::A4_WIDTH, $y);
-        $pdf->drawLine(EsrLayout::RECEIPT_WIDTH, $y, EsrLayout::RECEIPT_WIDTH, EsrLayout::A4_HEIGHT);
+        $pdf->drawLine(EsrLayout::RECEIPT_WIDTH, $y, EsrLayout::RECEIPT_WIDTH, $y + EsrLayout::PART_HEIGHT);
 
         $pdf->drawImage($scissorsAsset, $outerBorder, $y - EsrLayout::SCISSORS_SIZE, EsrLayout::SCISSORS_SIZE);
     }
@@ -81,11 +105,11 @@ abstract class EsrBillRenderer
     /**
      * Empfangsschein - the left part the payer keeps.
      */
-    private static function drawReceipt(TCPDF $pdf, TCPDF $probe, QrBill $bill, float $outerBorder): void
+    private static function drawReceipt(TCPDF $pdf, TCPDF $probe, float $top, QrBill $bill, float $outerBorder): void
     {
         $x = $outerBorder;
         $contentWidth = EsrLayout::receiptContentWidth($outerBorder);
-        $y = EsrLayout::TOP;
+        $y = $top;
 
         // chapter 3.4 fixes the receipt's sizes, so too long values can only be shortened
         [, $plan] = self::fitInfoBlocks($probe, EsrInfoBlocks::receipt($bill), $contentWidth, EsrLayout::RECEIPT_INFO_HEIGHT, [EsrLayout::FONT_SIZE_RECEIPT]);
@@ -149,11 +173,11 @@ abstract class EsrBillRenderer
      *
      * @throws InvalidArgumentException if the cross asset is not an image
      */
-    private static function drawPaymentPart(TCPDF $pdf, TCPDF $probe, QrBill $bill, string $crossAsset, float $outerBorder): void
+    private static function drawPaymentPart(TCPDF $pdf, TCPDF $probe, float $top, QrBill $bill, string $crossAsset, float $outerBorder): void
     {
         $infoWidth = EsrLayout::paymentInfoWidth($outerBorder);
         $x = EsrLayout::RECEIPT_WIDTH + EsrLayout::MARGIN;
-        $y = EsrLayout::TOP;
+        $y = $top;
 
         // The size the information blocks fit at sets the whole part: chapter 3.4 wants the
         // "Amount" headings the same size as the "Details" ones.
@@ -202,7 +226,7 @@ abstract class EsrBillRenderer
         }
 
         // - Angaben - the information column starts back at the top of the part
-        $y = EsrLayout::TOP + EsrLayout::MARGIN;
+        $y = $top + EsrLayout::MARGIN;
         $blockHeight = self::drawInfoBlocks($pdf, $plan, EsrLayout::PAYMENT_INFO_X, $y, $infoWidth, $valueSize);
 
         // no payer -> fill-in box, placed below the blocks just drawn

@@ -5,9 +5,15 @@ Every coordinate the QR-bill renderer places, in one table, so a position can be
 about before it is changed. All values are millimetres.
 
 **Origin.** `x` runs from the left edge of the page, `y` from the **fold line** — the top
-edge of the bill, 192 mm down an A4 page (297 − 105). A `y` of 12 therefore means 204 mm
-from the top of the page. The renderer works in page coordinates; this table uses the fold
+edge of the bill, 105 mm above the bottom edge of the page: 192 mm down an A4 page
+(297 − 105), where a `y` of 12 therefore means 204 mm from the top of the page. The renderer works in page coordinates; this table uses the fold
 line because that is what the Style Guide's drawings are dimensioned against.
+
+**Placement.** The bill sits at the bottom edge of the current page, left-aligned, on any
+page that holds its 210 × 105 mm: A4 portrait, A3 in both orientations, A4 landscape and
+A5 landscape. On a wider page the area to the right of 210 mm stays free. A page narrower
+than 210 mm (A5 portrait, A6) cuts the bill off; drawing it there raises a deprecation and
+throws in 9.0.
 
 **Sources.**
 

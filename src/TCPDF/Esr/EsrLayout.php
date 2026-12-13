@@ -21,8 +21,9 @@ namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
  * and a bank may reject a bill that deviates. The values are collected here so the
  * rendering code reads as layout rather than as arithmetic.
  *
- * The bill occupies the bottom 105 mm of an A4 page: a 62 mm receipt on the left, a
- * 148 mm payment part on the right.
+ * The bill occupies the bottom 105 mm of the page: a 62 mm receipt on the left, a 148 mm
+ * payment part on the right. The y coordinates here are those on A4 portrait; the
+ * renderer moves the bill with the bottom edge of the page it draws on.
  */
 abstract class EsrLayout
 {
@@ -42,7 +43,8 @@ abstract class EsrLayout
     public const PAYMENT_WIDTH = self::A4_WIDTH - self::RECEIPT_WIDTH;
 
     /**
-     * Y of the horizontal fold line - where the bill starts.
+     * Y of the horizontal fold line - where the bill starts - on A4 portrait. On another
+     * page it is the page height less {@see PART_HEIGHT}.
      */
     public const TOP = self::A4_HEIGHT - self::PART_HEIGHT;
 
