@@ -4,8 +4,15 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Enum;
 
+use jonasarts\SwissQrBill\AddressType;
+
 /**
  * The address type used for both parties of a QR-bill.
+ *
+ * Every entry point that takes an `EsrMode` also takes the {@see AddressType} with the same
+ * letter, which is what this enum maps to.
+ *
+ * @deprecated since 8.6, use jonasarts\SwissQrBill\AddressType; removed in 9.0
  */
 enum EsrMode: string
 {
@@ -20,8 +27,8 @@ enum EsrMode: string
      * structured address as the only address type. Bills rendered in this mode still work
      * but no longer conform. Use {@see MODE_S} with `Address::structured()`.
      *
-     * No runtime deprecation is emitted - this sits on the rendering path of every bill,
-     * and a notice per call would be noise rather than signal.
+     * The strict QR-bill mode rejects it; the lenient one raises the deprecation of
+     * `jonasarts/swiss-qr-bill` for it.
      */
     case MODE_K = 'K';
 }

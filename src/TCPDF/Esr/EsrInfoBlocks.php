@@ -13,11 +13,16 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
 
+use jonasarts\SwissQrBill\QrBill;
+
 /**
  * The information section of a QR-bill, as the sequence of labelled blocks it consists of.
  *
  * The receipt and the payment part show the same thing; the payment part adds the
  * "Zusätzliche Informationen" block. One definition serves both.
+ *
+ * The values and their print forms come from {@see QrBill} of `jonasarts/swiss-qr-bill`;
+ * the deprecated {@see EsrBill} is read through the bill it wraps.
  */
 abstract class EsrInfoBlocks
 {
@@ -26,7 +31,7 @@ abstract class EsrInfoBlocks
      *
      * @return list<EsrInfoBlock>
      */
-    public static function receipt(EsrBill $bill): array
+    public static function receipt(QrBill|EsrBill $bill): array
     {
         return self::build($bill, includeSubject: false);
     }
@@ -36,7 +41,7 @@ abstract class EsrInfoBlocks
      *
      * @return list<EsrInfoBlock>
      */
-    public static function payment(EsrBill $bill): array
+    public static function payment(QrBill|EsrBill $bill): array
     {
         return self::build($bill, includeSubject: true);
     }
@@ -44,12 +49,16 @@ abstract class EsrInfoBlocks
     /**
      * @return list<EsrInfoBlock>
      */
-    private static function build(EsrBill $bill, bool $includeSubject): array
+    private static function build(QrBill|EsrBill $bill, bool $includeSubject): array
     {
+        if ($bill instanceof EsrBill) {
+            $bill = $bill->toQrBill();
+        }
+
         $blocks = [new EsrInfoBlock('Konto / Zahlbar an', [
             $bill->ibanFormatted,
             $bill->recipient->name,
-            ...$bill->recipient->displayLines($bill->mode),
+            ...$bill->recipient->displayLines($bill->addressType),
         ], nameLine: 1)];
 
         if ($bill->hasReference()) {
@@ -66,7 +75,7 @@ abstract class EsrInfoBlocks
         $blocks[] = $bill->sender->hasName()
             ? new EsrInfoBlock('Zahlbar durch', [
                 $bill->sender->name,
-                ...$bill->sender->displayLines($bill->mode),
+                ...$bill->sender->displayLines($bill->addressType),
             ], nameLine: 0)
             : new EsrInfoBlock('Zahlbar durch (Name/Adresse)');
 

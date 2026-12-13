@@ -14,15 +14,17 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
 
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
+use jonasarts\SwissQrBill\QrBill;
 
 /**
  * Draws a Swiss QR-bill into the bottom 105 mm of the current page.
  *
  * This is the rendering core. Everything it needs has already been decided by the time it
- * is called: the values are normalised ({@see EsrBill}), the payload is built
- * ({@see QrPayload}), the information blocks are assembled ({@see EsrInfoBlocks}) and the asset
- * paths are resolved. What is left here is placement, which is why the class reads as a
- * sequence of coordinates.
+ * is called: the values are normalised and the payload is built by {@see QrBill} of
+ * `jonasarts/swiss-qr-bill`, which also supplies the print forms (IBAN and reference in
+ * groups, the amount with its thousands separator, the currency); the information blocks
+ * are assembled ({@see EsrInfoBlocks}) and the asset paths are resolved. What is left here
+ * is placement, which is why the class reads as a sequence of coordinates.
  *
  * No page break is performed - the caller decides whether the bill goes onto the current
  * page or a fresh one.
@@ -35,11 +37,17 @@ abstract class EsrBillRenderer
     private const ELLIPSIS = '...';
 
     /**
-     * @param string $scissorsAsset absolute path of the scissors glyph
-     * @param string $crossAsset    absolute path of the Swiss cross
+     * @param QrBill|EsrBill $bill          the bill; the deprecated {@see EsrBill} is drawn
+     *                                      through the {@see QrBill} it wraps
+     * @param string         $scissorsAsset absolute path of the scissors glyph
+     * @param string         $crossAsset    absolute path of the Swiss cross
      */
-    public static function render(TCPDF $pdf, EsrBill $bill, string $scissorsAsset, string $crossAsset): void
+    public static function render(TCPDF $pdf, QrBill|EsrBill $bill, string $scissorsAsset, string $crossAsset): void
     {
+        if ($bill instanceof EsrBill) {
+            $bill = $bill->toQrBill();
+        }
+
         $outerBorder = $pdf->getEsrOuterBorder();
 
         // Lines are measured on a document of their own while the layout is decided, so
@@ -67,7 +75,7 @@ abstract class EsrBillRenderer
     /**
      * Empfangsschein - the left part the payer keeps.
      */
-    private static function drawReceipt(TCPDF $pdf, TCPDF $probe, EsrBill $bill, float $outerBorder): void
+    private static function drawReceipt(TCPDF $pdf, TCPDF $probe, QrBill $bill, float $outerBorder): void
     {
         $x = $outerBorder;
         $contentWidth = EsrLayout::receiptContentWidth($outerBorder);
@@ -97,7 +105,7 @@ abstract class EsrBillRenderer
         $y += EsrLayout::RECEIPT_INFO_HEIGHT;
         $pdf->setFont('helvetica', 'B', EsrLayout::FONT_SIZE_RECEIPT_LABEL);
         // the currency column spans up to the amount column: the bold label is wider than
-        // the 10 mm the "CHF" value needs, and the engine breaks a word that overflows its box
+        // the 10 mm the currency value needs, and the engine breaks a word that overflows its box
         $currencyWidth = EsrLayout::RECEIPT_AMOUNT_X - $x;
         $pdf->drawText('Währung', $x, $y, $currencyWidth, EsrLayout::LABEL_HEIGHT);
         $pdf->drawText(
@@ -108,7 +116,7 @@ abstract class EsrBillRenderer
             EsrLayout::LABEL_HEIGHT,
         );
         $pdf->setFont('helvetica', '', EsrLayout::FONT_SIZE_RECEIPT);
-        $pdf->drawText('CHF', $x, $y + self::amountAdvance(EsrLayout::FONT_SIZE_RECEIPT), $currencyWidth, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText($bill->currency, $x, $y + self::amountAdvance(EsrLayout::FONT_SIZE_RECEIPT), $currencyWidth, EsrLayout::LABEL_HEIGHT);
 
         if ($bill->hasAmount()) {
             $pdf->drawText($bill->amountPrinted, EsrLayout::RECEIPT_AMOUNT_X, $y + self::amountAdvance(EsrLayout::FONT_SIZE_RECEIPT), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);
@@ -133,7 +141,7 @@ abstract class EsrBillRenderer
     /**
      * Zahlteil - the right part, carrying the QR code.
      */
-    private static function drawPaymentPart(TCPDF $pdf, TCPDF $probe, EsrBill $bill, string $crossAsset, float $outerBorder): void
+    private static function drawPaymentPart(TCPDF $pdf, TCPDF $probe, QrBill $bill, string $crossAsset, float $outerBorder): void
     {
         $infoWidth = EsrLayout::paymentInfoWidth($outerBorder);
         $x = EsrLayout::RECEIPT_WIDTH + EsrLayout::MARGIN;
@@ -171,7 +179,7 @@ abstract class EsrBillRenderer
             EsrLayout::LABEL_HEIGHT,
         );
         $pdf->setFont('helvetica', '', $valueSize);
-        $pdf->drawText('CHF', $x, $y + self::amountAdvance($valueSize), $currencyWidth, EsrLayout::LABEL_HEIGHT);
+        $pdf->drawText($bill->currency, $x, $y + self::amountAdvance($valueSize), $currencyWidth, EsrLayout::LABEL_HEIGHT);
 
         if ($bill->hasAmount()) {
             $pdf->drawText($bill->amountPrinted, EsrLayout::PAYMENT_AMOUNT_X, $y + self::amountAdvance($valueSize), EsrLayout::AMOUNT_COLUMN_WIDTH, EsrLayout::LABEL_HEIGHT);

@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle;
 
+use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
+use jonasarts\SwissQrBill\Mode;
 use Override;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -47,21 +49,40 @@ class TCPDFBundle extends AbstractBundle
     /**
      * Configuration tree.
      *
-     * Currently empty (the bundle exposes no options yet); the empty root node
-     * leaves a clean seam for future options without breaking the alias.
+     * ```yaml
+     * tcpdf:
+     *     qr_bill:
+     *         mode: strict   # or lenient (the default, deprecated)
+     * ```
      */
     #[Override]
     public function configure(DefinitionConfigurator $definition): void
     {
-        $definition->rootNode();
+        $definition->rootNode()
+            ->children()
+                ->arrayNode('qr_bill')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->enumNode('mode')
+                            ->info('How strictly the QR-bill entry points check a bill. "lenient" (the behaviour up to 8.5) is deprecated and removed in 9.0; switch to "strict".')
+                            ->values(['lenient', 'strict'])
+                            ->defaultValue('lenient')
+                        ->end()
+                    ->end()
+                ->end()
+            ->end();
     }
 
     /**
-     * @param array<string, mixed> $config
+     * @param array{qr_bill: array{mode: 'lenient'|'strict'}} $config
      */
     #[Override]
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         $container->import(__DIR__.'/Resources/config/services.yaml');
+
+        $container->services()
+            ->get(TCPDF::class)
+            ->call('setQrBillMode', ['strict' === $config['qr_bill']['mode'] ? Mode::STRICT : Mode::LENIENT]);
     }
 }

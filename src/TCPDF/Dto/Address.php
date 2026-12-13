@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Dto;
 
 use InvalidArgumentException;
+use jonasarts\SwissQrBill\CountryCode;
 
 /**
  * Immutable address value object for the Swiss QR-bill (ESR).
@@ -22,13 +23,17 @@ use InvalidArgumentException;
  * ($addressLine1/$addressLine2) for mode K, or the structured fields
  * ($street/$buildingNumber/$postalCode/$city) for mode S.
  *
- * Centralises the country-code validation that previously lived inside the
- * render method.
+ * The country code is checked and upper-cased by {@see CountryCode} of
+ * `jonasarts/swiss-qr-bill`: two letters, not whether the code is assigned (the strict
+ * QR-bill mode checks that).
  */
 final class Address
 {
     public string $countryCode;
 
+    /**
+     * @throws InvalidArgumentException if the country code is not two letters
+     */
     public function __construct(
         public string $name,
         public ?string $addressLine1 = null,
@@ -39,11 +44,7 @@ final class Address
         public ?string $city = null,
         string $countryCode = 'CH',
     ) {
-        if (2 !== strlen($countryCode) || !ctype_alpha($countryCode)) {
-            throw new InvalidArgumentException(sprintf('Country code "%s" is not ISO-3166 alpha-2', $countryCode));
-        }
-
-        $this->countryCode = strtoupper($countryCode);
+        $this->countryCode = (new CountryCode($countryCode))->value;
     }
 
     /**

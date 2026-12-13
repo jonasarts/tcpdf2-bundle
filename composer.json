@@ -18,6 +18,7 @@
         "php": ">=8.2",
         "ext-ctype": "*",
         "ext-mbstring": "*",
+        "jonasarts/swiss-qr-bill": "^1.0",
         "symfony/config": "^7.0 || ^8.0",
         "symfony/dependency-injection": "^7.0 || ^8.0",
         "symfony/http-kernel": "^7.0 || ^8.0",

@@ -31,9 +31,9 @@ declare(strict_types=1);
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\AddressBoxOptions;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\PDFHelper;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
+use jonasarts\SwissQrBill\AddressType;
 
 $autoload = __DIR__.'/../vendor/autoload.php';
 
@@ -87,7 +87,7 @@ $pdf->drawMultiCell(
 
 $pdf->addEsrPaymentFooter(
     new EsrPayment(
-        mode: EsrMode::MODE_S,
+        mode: AddressType::STRUCTURED,
         qrIban: 'CH4431999123000889012',
         iban: 'CH5800791123000889012',
         amount: 199700,
@@ -102,7 +102,7 @@ $pdf->addEsrPaymentFooter(
 
 $pdf->addEsrPaymentPage(
     new EsrPayment(
-        mode: EsrMode::MODE_S,
+        mode: AddressType::STRUCTURED,
         qrIban: 'CH4431999123000889012',
         iban: 'CH5800791123000889012',
     ),
@@ -116,7 +116,7 @@ caption($pdf, 'Offene Rechnung', 'Ohne Betrag und ohne Zahlungspflichtigen: die 
 
 $pdf->addEsrPaymentPage(
     new EsrPayment(
-        mode: EsrMode::MODE_S,
+        mode: AddressType::STRUCTURED,
         qrIban: 'CH4431999123000889012',
         iban: 'CH5800791123000889012',
         amount: 42050,

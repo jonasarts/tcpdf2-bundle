@@ -18,13 +18,16 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\AddressBoxOptions;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrBill;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrBillRenderer;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrParty;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Layout\AddressBoxFormat;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Layout\AddressBoxRenderer;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Types\Rect;
+use jonasarts\SwissQrBill\AddressType;
+use jonasarts\SwissQrBill\Exception\InvalidQrBill;
+use jonasarts\SwissQrBill\Mode;
+use jonasarts\SwissQrBill\Party;
+use jonasarts\SwissQrBill\Payload;
+use jonasarts\SwissQrBill\QrBill;
 
 abstract class PDFHelper
 {
@@ -144,12 +147,17 @@ abstract class PDFHelper
     /**
      * Render a Swiss QR-bill (ESR) payment part + receipt at the bottom of the page.
      *
+     * @param EsrMode|AddressType|string $mode       the address type: "S" or "K"
+     * @param Mode|null                  $qrBillMode strict or lenient; null for the document's
+     *                                               mode, see {@see TCPDF::setQrBillMode()}
+     *
+     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException if $mode is not "S"/"K", a country code is not ISO-3166
      *                                  alpha-2, the amount is out of range or an asset is missing
      */
     public static function addQrCodeEsr(
         TCPDF $pdf,
-        EsrMode|string $mode,
+        EsrMode|AddressType|string $mode,
         string $recipientName,
         ?string $recipientAddress1,
         ?string $recipientAddress2,
@@ -173,6 +181,7 @@ abstract class PDFHelper
         ?string $subject,
         ?string $asset_schere = null,
         ?string $asset_kreuz = null,
+        ?Mode $qrBillMode = null,
     ): void {
         EsrBillRenderer::render($pdf, ...self::prepareQrCodeEsr(
             $mode,
@@ -199,6 +208,7 @@ abstract class PDFHelper
             $subject,
             $asset_schere,
             $asset_kreuz,
+            $qrBillMode ?? $pdf->getQrBillMode(),
         ));
     }
 
@@ -209,15 +219,21 @@ abstract class PDFHelper
      * Everything that can reject the bill happens here, so a caller that starts a page for it
      * can do so afterwards and leave the document untouched when the bill is rejected.
      *
+     * The lenient mode cuts over-long values and checks only the length of the country codes
+     * and the amount range, as 8.5 did. The strict mode takes every value as given and lets
+     * `jonasarts/swiss-qr-bill` check all of them, the country codes included, so that one
+     * {@see InvalidQrBill} lists every violation.
+     *
      * @internal
      *
-     * @return array{bill: EsrBill, scissorsAsset: string, crossAsset: string}
+     * @return array{bill: QrBill, scissorsAsset: string, crossAsset: string}
      *
+     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException if $mode is not "S"/"K", a country code is not ISO-3166
      *                                  alpha-2, the amount is out of range or an asset is missing
      */
     public static function prepareQrCodeEsr(
-        EsrMode|string $mode,
+        EsrMode|AddressType|string $mode,
         string $recipientName,
         ?string $recipientAddress1,
         ?string $recipientAddress2,
@@ -241,39 +257,26 @@ abstract class PDFHelper
         ?string $subject,
         ?string $asset_schere = null,
         ?string $asset_kreuz = null,
+        ?Mode $qrBillMode = null,
     ): array {
-        $mode = self::resolveMode($mode);
+        $addressType = self::resolveMode($mode);
+        $qrBillMode ??= Mode::LENIENT;
 
-        self::assertCountryCode($recipientCountryCode, 'recipient');
-        self::assertCountryCode($senderCountryCode, 'sender');
+        if (Mode::LENIENT === $qrBillMode) {
+            self::assertCountryCode($recipientCountryCode, 'recipient');
+            self::assertCountryCode($senderCountryCode, 'sender');
+        }
 
-        $bill = EsrBill::create(
-            $mode,
-            EsrParty::truncated(
-                $recipientName,
-                $recipientAddress1,
-                $recipientAddress2,
-                $recipientStreet,
-                $recipientBuildingNumber,
-                $recipientPostalCode,
-                $recipientCity,
-                $recipientCountryCode,
-            ),
-            EsrParty::truncated(
-                $senderName,
-                $senderAddress1,
-                $senderAddress2,
-                $senderStreet,
-                $senderBuildingNumber,
-                $senderPostalCode,
-                $senderCity,
-                $senderCountryCode,
-            ),
+        $bill = QrBill::create(
+            $addressType,
+            self::party($qrBillMode, $recipientName, $recipientAddress1, $recipientAddress2, $recipientStreet, $recipientBuildingNumber, $recipientPostalCode, $recipientCity, $recipientCountryCode),
+            self::party($qrBillMode, $senderName, $senderAddress1, $senderAddress2, $senderStreet, $senderBuildingNumber, $senderPostalCode, $senderCity, $senderCountryCode),
             $qr_iban,
             $iban,
             $amount,
             $reference,
             $subject,
+            $qrBillMode,
         );
 
         return self::prepared($bill, $asset_schere, $asset_kreuz);
@@ -285,11 +288,15 @@ abstract class PDFHelper
      * Goes straight to the renderer: the value objects already carry validated data, so
      * nothing is unpacked into positional arguments and re-checked on the way.
      *
+     * @param Mode|null $qrBillMode strict or lenient; null for the document's mode, see
+     *                              {@see TCPDF::setQrBillMode()}
+     *
+     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException if a bundled asset cannot be resolved
      */
-    public static function addEsrPayment(TCPDF $pdf, EsrPayment $payment, Address $recipient, Address $sender): void
+    public static function addEsrPayment(TCPDF $pdf, EsrPayment $payment, Address $recipient, Address $sender, ?Mode $qrBillMode = null): void
     {
-        EsrBillRenderer::render($pdf, ...self::prepareEsrPayment($payment, $recipient, $sender));
+        EsrBillRenderer::render($pdf, ...self::prepareEsrPayment($payment, $recipient, $sender, $qrBillMode ?? $pdf->getQrBillMode()));
     }
 
     /**
@@ -298,35 +305,75 @@ abstract class PDFHelper
      *
      * @internal
      *
-     * @return array{bill: EsrBill, scissorsAsset: string, crossAsset: string}
+     * @return array{bill: QrBill, scissorsAsset: string, crossAsset: string}
      *
+     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException if a bundled asset cannot be resolved
      */
-    public static function prepareEsrPayment(EsrPayment $payment, Address $recipient, Address $sender): array
+    public static function prepareEsrPayment(EsrPayment $payment, Address $recipient, Address $sender, ?Mode $qrBillMode = null): array
     {
-        $bill = EsrBill::create(
-            $payment->mode,
-            EsrParty::fromAddress($recipient),
-            EsrParty::fromAddress($sender),
+        $qrBillMode ??= Mode::LENIENT;
+
+        $bill = QrBill::create(
+            AddressType::from($payment->mode->value),
+            self::addressParty($qrBillMode, $recipient),
+            self::addressParty($qrBillMode, $sender),
             $payment->qrIban,
             $payment->iban,
             $payment->amount,
             $payment->reference,
             $payment->subject,
+            $qrBillMode,
         );
 
         return self::prepared($bill, $payment->assetSchere, $payment->assetKreuz);
     }
 
     /**
+     * One party of the bill: cut to the field limits in lenient mode, as given in strict mode.
+     */
+    private static function party(
+        Mode $qrBillMode,
+        string $name,
+        ?string $addressLine1,
+        ?string $addressLine2,
+        ?string $street,
+        ?string $buildingNumber,
+        ?string $postalCode,
+        ?string $city,
+        string $countryCode,
+    ): Party {
+        if (Mode::LENIENT === $qrBillMode) {
+            return Party::truncated($name, $addressLine1, $addressLine2, $street, $buildingNumber, $postalCode, $city, $countryCode);
+        }
+
+        return new Party($name, $addressLine1 ?? '', $addressLine2 ?? '', $street ?? '', $buildingNumber ?? '', $postalCode ?? '', $city ?? '', $countryCode);
+    }
+
+    private static function addressParty(Mode $qrBillMode, Address $address): Party
+    {
+        return self::party(
+            $qrBillMode,
+            $address->name,
+            $address->addressLine1,
+            $address->addressLine2,
+            $address->street,
+            $address->buildingNumber,
+            $address->postalCode,
+            $address->city,
+            $address->countryCode,
+        );
+    }
+
+    /**
      * The bill with its assets resolved, keyed like {@see EsrBillRenderer::render()}'s
      * parameters.
      *
-     * @return array{bill: EsrBill, scissorsAsset: string, crossAsset: string}
+     * @return array{bill: QrBill, scissorsAsset: string, crossAsset: string}
      *
      * @throws InvalidArgumentException if an asset cannot be resolved
      */
-    private static function prepared(EsrBill $bill, ?string $assetSchere, ?string $assetKreuz): array
+    private static function prepared(QrBill $bill, ?string $assetSchere, ?string $assetKreuz): array
     {
         return [
             'bill' => $bill,
@@ -338,13 +385,13 @@ abstract class PDFHelper
     /**
      * @throws InvalidArgumentException if $mode is not "S" or "K"
      */
-    private static function resolveMode(EsrMode|string $mode): EsrMode
+    private static function resolveMode(EsrMode|AddressType|string $mode): AddressType
     {
-        if ($mode instanceof EsrMode) {
-            return $mode;
+        if (!\is_string($mode)) {
+            return AddressType::from($mode->value);
         }
 
-        return EsrMode::tryFrom($mode)
+        return AddressType::tryFrom($mode)
             ?? throw new InvalidArgumentException(sprintf('Invalid ESR mode "%s", expected "S" or "K"', $mode));
     }
 
@@ -401,8 +448,11 @@ abstract class PDFHelper
     /**
      * Mode S (structured address) payload.
      *
-     * Kept as the historical entry point; the payload itself is built by
-     * {@see QrPayload}. Values are expected to be within their field limits already.
+     * Kept as the historical entry point; the payload itself is built by {@see Payload} of
+     * `jonasarts/swiss-qr-bill`, without any check but the amount range (lenient). Values are
+     * expected to be within their field limits already.
+     *
+     * @throws InvalidArgumentException if the amount is negative or above 999 999 999.99
      */
     public static function getQrDataS(
         string $iban,
@@ -422,10 +472,10 @@ abstract class PDFHelper
         ?string $reference,
         ?string $subject,
     ): string {
-        return QrPayload::build(
-            EsrMode::MODE_S,
+        return Payload::build(
+            AddressType::STRUCTURED,
             $iban,
-            new EsrParty(
+            new Party(
                 name: $recipientName,
                 street: $recipientStreet,
                 buildingNumber: $recipientBuildingNumber,
@@ -433,7 +483,7 @@ abstract class PDFHelper
                 city: $recipientCity,
                 countryCode: $recipientCountryCode,
             ),
-            new EsrParty(
+            new Party(
                 name: $senderName,
                 street: $senderStreet,
                 buildingNumber: $senderBuildingNumber,

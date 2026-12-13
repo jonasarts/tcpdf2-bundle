@@ -5,33 +5,41 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Utils;
 
 use InvalidArgumentException;
+use jonasarts\SwissQrBill\Checksum;
+use jonasarts\SwissQrBill\Format;
+use jonasarts\SwissQrBill\QrReference;
 
 /**
  * BankingUtils.
+ *
+ * Thin wrappers around `jonasarts/swiss-qr-bill`. Only the input rules of 8.5 stay here -
+ * the "exactly six digits" banking customer identification, the lengths and the
+ * messages - because the library's {@see QrReference::generate()} has none of them.
+ *
+ * @deprecated since 8.6, use jonasarts\SwissQrBill\QrReference and jonasarts\SwissQrBill\Format; removed in 9.0
  */
 abstract class BankingUtils
 {
     /**
+     * Length of a QR reference without its check digit.
+     */
+    private const REFERENCE_PAYLOAD_LENGTH = 26;
+
+    /**
+     * Length of the banking customer identification, where one is given.
+     */
+    private const CUSTOMER_IDENTIFICATION_LENGTH = 6;
+
+    /**
      * Creates Modulo10 recursive check digit.
      *
-     * as found on http://www.developers-guide.net/forums/5431,modulo10-rekursiv
+     * @deprecated since 8.6, use jonasarts\SwissQrBill\QrReference::generate() or ::isValid(); removed in 9.0
      *
      * @throws InvalidArgumentException if $number contains anything but the digits 0-9
      */
     public static function modulo10(string $number): int
     {
-        if (!self::isDigits($number)) {
-            throw new InvalidArgumentException('The modulo 10 check digit is only defined for digits');
-        }
-
-        $table = [0, 9, 4, 6, 8, 2, 7, 1, 3, 5];
-        $next = 0;
-
-        for ($i = 0; $i < strlen($number); ++$i) {
-            $next = $table[($next + (int) substr($number, $i, 1)) % 10];
-        }
-
-        return (10 - $next) % 10;
+        return Checksum::mod10Recursive($number);
     }
 
     /**
@@ -40,29 +48,25 @@ abstract class BankingUtils
      * Default: right aligned 5char blocks
      * For IBAN: breakStringIntoBlocks($iban, 4, false) = left aligned 4char blocks
      *
+     * @deprecated since 8.6, use jonasarts\SwissQrBill\Format::blocks(); removed in 9.0
+     *
      * @param positive-int $blockSize
      */
     public static function breakStringIntoBlocks(string $string, int $blockSize = 5, bool $alignFromRight = true): string
     {
-        // if requested, lets reverse the string
-        if ($alignFromRight) {
-            $string = strrev($string);
-        }
-
-        // chop it into blocks
-        $string = trim(chunk_split($string, $blockSize, ' '));
-
-        // re-reverse, if needed
-        if ($alignFromRight) {
-            $string = strrev($string);
-        }
-
-        return $string;
+        return Format::blocks($string, $blockSize, $alignFromRight);
     }
 
     /**
      * Returns 27 characters
      * - no longer returns 32 characters !!!
+     *
+     * The library pads prefix and payload together on the left, so the reference number is
+     * padded to its 20 or 26 digits here first, which keeps the customer identification in
+     * front as in 8.5. A reference of zeros only - (null, '') among others - is returned as
+     * 27 zeros, as in 8.5; the library rejects it (Implementation Guidelines 2.3, 2.12).
+     *
+     * @deprecated since 8.6, use jonasarts\SwissQrBill\QrReference::generate(); removed in 9.0
      *
      * @param string|null $bankingCustomerIdentification 6 digits (exact)
      * @param string      $referenceNumber               20 digits (max))
@@ -72,7 +76,6 @@ abstract class BankingUtils
      */
     public static function generateESRReferenceNumber(?string $bankingCustomerIdentification, string $referenceNumber): string
     {
-        // a QR reference is digits only (Implementation Guidelines 2.3, 4.2.2, element Ref)
         if (null !== $bankingCustomerIdentification && !self::isDigits($bankingCustomerIdentification)) {
             throw new InvalidArgumentException('banking customer identification must contain digits only');
         }
@@ -82,37 +85,30 @@ abstract class BankingUtils
         }
 
         if (null !== $bankingCustomerIdentification) {
-            if (strlen($bankingCustomerIdentification) > 6) {
+            if (strlen($bankingCustomerIdentification) > self::CUSTOMER_IDENTIFICATION_LENGTH) {
                 throw new InvalidArgumentException('banking customer identification has wrong size; > 6');
             }
 
-            if (strlen($bankingCustomerIdentification) < 6) {
+            if (strlen($bankingCustomerIdentification) < self::CUSTOMER_IDENTIFICATION_LENGTH) {
                 throw new InvalidArgumentException('banking customer identification has wrong size; < 6');
             }
 
-            if (strlen($referenceNumber) > (26 - strlen($bankingCustomerIdentification))) {
+            if (strlen($referenceNumber) > self::REFERENCE_PAYLOAD_LENGTH - self::CUSTOMER_IDENTIFICATION_LENGTH) {
                 throw new InvalidArgumentException('reference number has wrong size; > 26 - 6');
             }
-        } elseif (strlen($referenceNumber) > 26) {
+        } elseif (strlen($referenceNumber) > self::REFERENCE_PAYLOAD_LENGTH) {
             throw new InvalidArgumentException('reference number has wrong size; > 26');
         }
 
-        if (null !== $bankingCustomerIdentification) {
-            // get reference number and fill with zeros
-            $completeReferenceNumber = str_pad($referenceNumber, 26 - strlen($bankingCustomerIdentification), '0', \STR_PAD_LEFT);
+        $prefix = $bankingCustomerIdentification ?? '';
+        $payload = str_pad($referenceNumber, self::REFERENCE_PAYLOAD_LENGTH - strlen($prefix), '0', \STR_PAD_LEFT);
 
-            // prepend customer identification code
-            // 26 =                    6                                26-6=20
-            $completeReferenceNumber = $bankingCustomerIdentification.$completeReferenceNumber;
-        } else {
-            $completeReferenceNumber = str_pad($referenceNumber, 26, '0', \STR_PAD_LEFT);
+        if ('' === trim($prefix.$payload, '0')) {
+            // the check digit of zeros only is 0
+            return str_repeat('0', self::REFERENCE_PAYLOAD_LENGTH + 1);
         }
 
-        // add check digit          +1
-        $completeReferenceNumber .= static::modulo10($completeReferenceNumber);
-
-        //     27
-        return $completeReferenceNumber;
+        return QrReference::generate($payload, $prefix);
     }
 
     /**

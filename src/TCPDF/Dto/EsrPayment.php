@@ -15,18 +15,26 @@ namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Dto;
 
 use InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
-use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\QrPayload;
+use jonasarts\SwissQrBill\AddressType;
+use jonasarts\SwissQrBill\Payload;
 
 /**
  * Immutable payment value object for the Swiss QR-bill (ESR).
  *
  * Replaces the long positional parameter list of the addQrCodeEsr* family with
  * one typed object. The amount is in centimes (e.g. 1997.00 CHF -> 199700).
+ *
+ * The address type is given as {@see AddressType} of `jonasarts/swiss-qr-bill`, or as the
+ * deprecated {@see EsrMode} with the same letter.
  */
 final class EsrPayment
 {
+    /**
+     * @throws InvalidArgumentException if both accounts are empty, or the amount is negative
+     *                                  or above 999 999 999.99
+     */
     public function __construct(
-        public EsrMode $mode,
+        public EsrMode|AddressType $mode,
         public string $qrIban,
         public string $iban,
         public ?int $amount = null,
@@ -40,6 +48,6 @@ final class EsrPayment
         }
 
         // the same check, and the same message, as every other QR-bill entry point
-        QrPayload::assertAmount($amount);
+        Payload::assertAmount($amount);
     }
 }

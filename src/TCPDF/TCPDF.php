@@ -21,6 +21,9 @@ use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\EsrPayment;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrBillRenderer;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Esr\EsrLayout;
+use jonasarts\SwissQrBill\AddressType;
+use jonasarts\SwissQrBill\Exception\InvalidQrBill;
+use jonasarts\SwissQrBill\Mode;
 use Override;
 use ReflectionClass;
 use ReflectionFunction;
@@ -99,6 +102,11 @@ class TCPDF extends BaseTcpdf
      * Outer print border of the QR-bill, see {@see setEsrOuterBorder()}.
      */
     private float $esrOuterBorder = EsrLayout::OUTER_BORDER;
+
+    /**
+     * How strictly the QR-bill entry points check a bill, see {@see setQrBillMode()}.
+     */
+    private Mode $qrBillMode = Mode::LENIENT;
 
     /**
      * Font subsetting is off by default because the bundled Helvetica faces are Core fonts:
@@ -535,6 +543,31 @@ class TCPDF extends BaseTcpdf
     }
 
     /**
+     * How strictly the QR-bill entry points of this document check a bill, unless a call
+     * passes its own `$qrBillMode`.
+     *
+     * {@see Mode::STRICT} checks the bill against the QR-bill standard and throws
+     * {@see InvalidQrBill} with every violation, before a page is started or anything is
+     * drawn. {@see Mode::LENIENT} is the behaviour up to 8.5: over-long values are cut,
+     * little is checked. It is the default and deprecated: every lenient bill raises the
+     * (silenced) deprecation of `jonasarts/swiss-qr-bill`, and 9.0 removes it.
+     *
+     * The service takes it from the bundle configuration, `tcpdf.qr_bill.mode`.
+     */
+    public function setQrBillMode(Mode $mode): void
+    {
+        $this->qrBillMode = $mode;
+    }
+
+    /**
+     * See {@see setQrBillMode()}.
+     */
+    public function getQrBillMode(): Mode
+    {
+        return $this->qrBillMode;
+    }
+
+    /**
      * Width in millimetres that the given text occupies in the selected font.
      *
      * Exposes the engine's own measurement, which is what makes it possible to break lines
@@ -696,10 +729,14 @@ class TCPDF extends BaseTcpdf
     }
 
     /**
+     * @param EsrMode|AddressType|string $mode       the address type: "S" or "K"
+     * @param Mode|null                  $qrBillMode strict or lenient; null for {@see getQrBillMode()}
+     *
+     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException if $mode string is not "S" or "K", or if country codes are not ISO-3166 alpha-2
      */
     public function addQrCodeEsrFooter(
-        EsrMode|string $mode,
+        EsrMode|AddressType|string $mode,
         string $recipientName,
         ?string $recipientAddress1,
         ?string $recipientAddress2,
@@ -724,6 +761,7 @@ class TCPDF extends BaseTcpdf
         ?string $asset_schere = null,
         ?string $asset_kreuz = null,
         bool $use_optional_page_break = true,
+        ?Mode $qrBillMode = null,
     ): void {
         // the whole bill is built and checked first, so a rejected one leaves the document
         // as it was - no page break, nothing drawn
@@ -752,6 +790,7 @@ class TCPDF extends BaseTcpdf
             $subject,
             $asset_schere,
             $asset_kreuz,
+            $qrBillMode ?? $this->qrBillMode,
         );
 
         if ($use_optional_page_break) {
@@ -762,10 +801,14 @@ class TCPDF extends BaseTcpdf
     }
 
     /**
+     * @param EsrMode|AddressType|string $mode       the address type: "S" or "K"
+     * @param Mode|null                  $qrBillMode strict or lenient; null for {@see getQrBillMode()}
+     *
+     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException if $mode string is not "S" or "K", or if country codes are not ISO-3166 alpha-2
      */
     public function addQrCodeEsrPage(
-        EsrMode|string $mode,
+        EsrMode|AddressType|string $mode,
         string $recipientName,
         ?string $recipientAddress1,
         ?string $recipientAddress2,
@@ -789,6 +832,7 @@ class TCPDF extends BaseTcpdf
         ?string $subject,
         ?string $asset_schere = null,
         ?string $asset_kreuz = null,
+        ?Mode $qrBillMode = null,
     ): void {
         // the whole bill is built and checked first, so a rejected one starts no page
         $prepared = PDFHelper::prepareQrCodeEsr(
@@ -816,6 +860,7 @@ class TCPDF extends BaseTcpdf
             $subject,
             $asset_schere,
             $asset_kreuz,
+            $qrBillMode ?? $this->qrBillMode,
         );
 
         $this->addPage();
@@ -828,11 +873,16 @@ class TCPDF extends BaseTcpdf
      *
      * Goes straight to `PDFHelper::addEsrPayment()`, which is the DTO rendering path -
      * the value objects are not unpacked into positional arguments on the way.
+     *
+     * @param Mode|null $qrBillMode strict or lenient; null for {@see getQrBillMode()}
+     *
+     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException if a bundled asset cannot be resolved
      */
-    public function addEsrPaymentFooter(EsrPayment $payment, Address $recipient, Address $sender, bool $use_optional_page_break = true): void
+    public function addEsrPaymentFooter(EsrPayment $payment, Address $recipient, Address $sender, bool $use_optional_page_break = true, ?Mode $qrBillMode = null): void
     {
         // built and checked first, so a rejected bill leaves the document as it was
-        $prepared = PDFHelper::prepareEsrPayment($payment, $recipient, $sender);
+        $prepared = PDFHelper::prepareEsrPayment($payment, $recipient, $sender, $qrBillMode ?? $this->qrBillMode);
 
         if ($use_optional_page_break) {
             $this->breakPageForEsrBill();
@@ -843,11 +893,16 @@ class TCPDF extends BaseTcpdf
 
     /**
      * Typed, DTO-based variant of {@see addQrCodeEsrPage()}.
+     *
+     * @param Mode|null $qrBillMode strict or lenient; null for {@see getQrBillMode()}
+     *
+     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException if a bundled asset cannot be resolved
      */
-    public function addEsrPaymentPage(EsrPayment $payment, Address $recipient, Address $sender): void
+    public function addEsrPaymentPage(EsrPayment $payment, Address $recipient, Address $sender, ?Mode $qrBillMode = null): void
     {
         // built and checked first, so a rejected bill starts no page
-        $prepared = PDFHelper::prepareEsrPayment($payment, $recipient, $sender);
+        $prepared = PDFHelper::prepareEsrPayment($payment, $recipient, $sender, $qrBillMode ?? $this->qrBillMode);
 
         $this->addPage();
 

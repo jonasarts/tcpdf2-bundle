@@ -15,38 +15,20 @@ namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
 
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Dto\Address;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\Enum\EsrMode;
+use jonasarts\SwissQrBill\AddressType;
+use jonasarts\SwissQrBill\Party;
 
 /**
- * One party of a QR-bill - the creditor or the debtor - with its fields already
- * normalised to what the standard allows.
+ * One party of a QR-bill - the creditor or the debtor.
  *
- * Both address forms live on the same object: the free-form lines used by mode K, and the
- * structured street/building/postal/city used by mode S. Which of them is written is
- * decided per mode by {@see payloadLines()}, so the callers no longer branch on the mode
- * themselves.
+ * A thin wrapper around {@see Party} of `jonasarts/swiss-qr-bill`, which holds the same
+ * fields: every method converts and delegates. The constructor takes values as-is; use
+ * {@see truncated()} to apply the field limits (lenient mode).
  *
- * The constructor takes values as-is; use {@see truncated()} to apply the field limits.
+ * @deprecated since 8.6, use jonasarts\SwissQrBill\Party; removed in 9.0
  */
 final readonly class EsrParty
 {
-    /**
-     * Field limits from the QR-bill implementation guidelines. A value that would exceed
-     * its limit is cut and marked with an ellipsis, which is counted against the limit.
-     */
-    private const MAX_NAME = 70;
-
-    private const MAX_ADDRESS_LINE = 70;
-
-    private const MAX_STREET = 70;
-
-    private const MAX_BUILDING_NUMBER = 16;
-
-    private const MAX_POSTAL_CODE = 16;
-
-    private const MAX_CITY = 35;
-
-    private const ELLIPSIS = '...';
-
     public function __construct(
         public string $name,
         public string $addressLine1 = '',
@@ -62,8 +44,7 @@ final readonly class EsrParty
     /**
      * Build a party from raw input, cutting every field to its permitted length.
      *
-     * The name is trimmed first. Surrounding whitespace would otherwise count against the
-     * field limit and, for a debtor, make an effectively empty name read as present.
+     * @see Party::truncated() - deprecated there as part of the lenient mode
      */
     public static function truncated(
         string $name,
@@ -75,23 +56,12 @@ final readonly class EsrParty
         ?string $city,
         string $countryCode,
     ): self {
-        return new self(
-            self::clip(trim($name), self::MAX_NAME),
-            self::clip($addressLine1 ?? '', self::MAX_ADDRESS_LINE),
-            self::clip($addressLine2 ?? '', self::MAX_ADDRESS_LINE),
-            self::clip($street ?? '', self::MAX_STREET),
-            self::clip($buildingNumber ?? '', self::MAX_BUILDING_NUMBER),
-            self::clip($postalCode ?? '', self::MAX_POSTAL_CODE),
-            self::clip($city ?? '', self::MAX_CITY),
-            $countryCode,
-        );
+        return self::fromParty(Party::truncated($name, $addressLine1, $addressLine2, $street, $buildingNumber, $postalCode, $city, $countryCode));
     }
 
     /**
-     * Build a party from the public {@see Address} DTO.
-     *
-     * The country code is already validated and upper-cased by the DTO's constructor, so
-     * nothing is re-checked here.
+     * Build a party from the public {@see Address} DTO, cutting every field to its permitted
+     * length like {@see truncated()}. The DTO has already checked the country code.
      */
     public static function fromAddress(Address $address): self
     {
@@ -108,63 +78,69 @@ final readonly class EsrParty
     }
 
     /**
-     * Whether this party is named at all. An unnamed debtor turns the amount and address
-     * areas into corner-marked fields for the payer to fill in by hand.
+     * Whether this party is named at all.
+     *
+     * @see Party::hasName()
      */
     public function hasName(): bool
     {
-        // only an empty name is "no name": "0" is encoded, so it is printed too
-        return '' !== $this->name;
+        return $this->toParty()->hasName();
     }
 
     /**
-     * The six lines the SPC payload reserves for one party: the name, four address lines
-     * whose meaning depends on the address type, and the country code.
+     * The six lines the SPC payload reserves for one party.
+     *
+     * @see Party::payloadLines()
      *
      * @return list<string>
      */
     public function payloadLines(EsrMode $mode): array
     {
-        $address = match ($mode) {
-            EsrMode::MODE_S => [$this->street, $this->buildingNumber, $this->postalCode, $this->city],
-            EsrMode::MODE_K => [$this->addressLine1, $this->addressLine2, '', ''],
-        };
-
-        return [$this->name, ...$address, $this->countryCode];
+        return $this->toParty()->payloadLines(AddressType::from($mode->value));
     }
 
     /**
      * The address lines printed below the name in the receipt and payment blocks.
      *
-     * Note the asymmetry between the modes, which the printed output has always had:
-     * mode S emits both of its lines unconditionally, so a party without a structured
-     * address produces two empty lines, while mode K drops a blank line. Changing this
-     * would move text on every bill, so it is preserved deliberately.
+     * @see Party::displayLines()
      *
      * @return list<string>
      */
     public function displayLines(EsrMode $mode): array
     {
-        if (EsrMode::MODE_S === $mode) {
-            return [
-                trim($this->street.' '.$this->buildingNumber),
-                trim($this->postalCode.' '.$this->city),
-            ];
-        }
-
-        return array_values(array_filter(
-            [$this->addressLine1, $this->addressLine2],
-            static fn (string $line): bool => '' !== $line,
-        ));
+        return $this->toParty()->displayLines(AddressType::from($mode->value));
     }
 
     /**
-     * mb_strimwidth()'s width argument already covers the trim marker, so the limit is
-     * passed through unchanged - the result is at most $limit characters including the
-     * ellipsis, which is what "maximum N characters permitted" asks for.
+     * The same party as the value object of `jonasarts/swiss-qr-bill`.
+     *
+     * @internal
      */
-    private static function clip(string $value, int $limit): string
+    public function toParty(): Party
     {
-        return mb_strimwidth($value, 0, $limit, self::ELLIPSIS, 'UTF-8');
+        return new Party(
+            $this->name,
+            $this->addressLine1,
+            $this->addressLine2,
+            $this->street,
+            $this->buildingNumber,
+            $this->postalCode,
+            $this->city,
+            $this->countryCode,
+        );
+    }
+
+    private static function fromParty(Party $party): self
+    {
+        return new self(
+            $party->name,
+            $party->addressLine1,
+            $party->addressLine2,
+            $party->street,
+            $party->buildingNumber,
+            $party->postalCode,
+            $party->city,
+            $party->countryCode,
+        );
     }
 }
