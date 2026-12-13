@@ -154,7 +154,7 @@ abstract class PDFHelper
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException   if $mode is not "S"/"K", a country code is not two
-     *                                    characters long or an asset is missing
+     *                                    characters long or an asset is missing or not an image
      * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public static function addQrCodeEsr(
@@ -232,7 +232,7 @@ abstract class PDFHelper
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException   if $mode is not "S"/"K", a country code is not two
-     *                                    characters long or an asset is missing
+     *                                    characters long or an asset is missing or not an image
      * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public static function prepareQrCodeEsr(
@@ -294,8 +294,10 @@ abstract class PDFHelper
      * @param Mode|null $qrBillMode strict or lenient; null for the document's mode, see
      *                              {@see TCPDF::setQrBillMode()}
      *
-     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException if a bundled asset cannot be resolved
+     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if an asset is missing or not an image
+     * @throws SwissQrBillInvalidArgument if the amount is out of range: {@see EsrPayment} checks it
+     *                                    when built, but its properties stay writable
      */
     public static function addEsrPayment(TCPDF $pdf, EsrPayment $payment, Address $recipient, Address $sender, ?Mode $qrBillMode = null): void
     {
@@ -310,8 +312,10 @@ abstract class PDFHelper
      *
      * @return array{bill: QrBill, scissorsAsset: string, crossAsset: string}
      *
-     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException if a bundled asset cannot be resolved
+     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if an asset is missing or not an image
+     * @throws SwissQrBillInvalidArgument if the amount is out of range: {@see EsrPayment} checks it
+     *                                    when built, but its properties stay writable
      */
     public static function prepareEsrPayment(EsrPayment $payment, Address $recipient, Address $sender, ?Mode $qrBillMode = null): array
     {
@@ -374,7 +378,7 @@ abstract class PDFHelper
      *
      * @return array{bill: QrBill, scissorsAsset: string, crossAsset: string}
      *
-     * @throws InvalidArgumentException if an asset cannot be resolved
+     * @throws InvalidArgumentException if an asset is missing or not an image
      */
     private static function prepared(QrBill $bill, ?string $assetSchere, ?string $assetKreuz): array
     {
@@ -434,7 +438,10 @@ abstract class PDFHelper
     /**
      * Resolve a bundled image asset, allowing the caller to override the path.
      *
-     * @throws InvalidArgumentException if the resolved file does not exist
+     * Checked as an image here, before the bill starts a page or draws anything: the renderer
+     * would otherwise reject it half-way, after the footer's page break and the first lines.
+     *
+     * @throws InvalidArgumentException if the resolved file does not exist or is not an image
      */
     private static function resolveAsset(?string $override, string $defaultFilename): string
     {
@@ -443,6 +450,11 @@ abstract class PDFHelper
 
         if (!is_file($path)) {
             throw new InvalidArgumentException(sprintf('TCPDF asset not found: "%s"', $path));
+        }
+
+        // the dimensions are what drawImage() reads first, and what the engine needs to embed it
+        if (false === @getimagesize($path)) {
+            throw new InvalidArgumentException(sprintf('TCPDF asset is not an image: "%s"', $path));
         }
 
         return $path;

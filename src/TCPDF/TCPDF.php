@@ -122,7 +122,9 @@ class TCPDF extends BaseTcpdf
      * @param string        $unit              measurement unit, 'mm' by default
      * @param string        $format            page format name, see {@see FORMATS}
      * @param array<string> $extraAllowedPaths additional trusted directories for local
-     *                                         images, fonts and imported PDFs
+     *                                         images, fonts and imported PDFs; one that does
+     *                                         not resolve is ignored with a deprecation (it
+     *                                         throws in 9.0)
      * @param bool          $subsetFonts       embed only the glyphs the document actually uses
      *
      * @throws InvalidArgumentException if $format or $orientation is unknown
@@ -220,6 +222,10 @@ class TCPDF extends BaseTcpdf
      * Passing `allowedPaths` replaces the engine defaults rather than extending them, so the
      * upstream `vendor/tecnickcom/` tree and the system temp directory are re-added here.
      *
+     * An extra path that does not resolve is dropped, as before 8.7, but no longer silently:
+     * it raises a deprecation and throws in 9.0, so a typo shows where it is made and not as
+     * the engine refusing to read a file later.
+     *
      * @param array<string> $extra
      *
      * @return array<string>
@@ -231,7 +237,6 @@ class TCPDF extends BaseTcpdf
             self::assetsPath(),
             // vendor/tecnickcom - keeps upstream-generated fonts usable as an alternative
             \dirname((string) (new ReflectionClass(BaseTcpdf::class))->getFileName(), 3),
-            ...$extra,
         ];
 
         $resolved = [];
@@ -240,6 +245,18 @@ class TCPDF extends BaseTcpdf
             if (false !== $real) {
                 $resolved[] = $real;
             }
+        }
+
+        foreach ($extra as $path) {
+            $real = realpath($path);
+            if (false === $real) {
+                // silenced, as Symfony does: it reaches the deprecation log, not the output
+                @trigger_error(sprintf('Since jonasarts/tcpdf2-bundle 8.7: the allowed path "%s" cannot be resolved and is ignored; this will throw a %s in 9.0.', $path, InvalidArgumentException::class), \E_USER_DEPRECATED);
+
+                continue;
+            }
+
+            $resolved[] = $real;
         }
 
         return array_values(array_unique($resolved));
@@ -670,21 +687,33 @@ class TCPDF extends BaseTcpdf
 
     /* create 'paper' methods */
 
+    /**
+     * @throws InvalidArgumentException if $orientation is not "P" or "L"
+     */
     public static function createA3(string $orientation = 'P'): self
     {
         return new self($orientation, 'mm', 'A3');
     }
 
+    /**
+     * @throws InvalidArgumentException if $orientation is not "P" or "L"
+     */
     public static function createA4(string $orientation = 'P'): self
     {
         return new self($orientation, 'mm', 'A4');
     }
 
+    /**
+     * @throws InvalidArgumentException if $orientation is not "P" or "L"
+     */
     public static function createA5(string $orientation = 'P'): self
     {
         return new self($orientation, 'mm', 'A5');
     }
 
+    /**
+     * @throws InvalidArgumentException if $orientation is not "P" or "L"
+     */
     public static function createA6(string $orientation = 'P'): self
     {
         return new self($orientation, 'mm', 'A6');
@@ -739,7 +768,7 @@ class TCPDF extends BaseTcpdf
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException   if $mode string is not "S" or "K", a country code is not two
-     *                                    characters long or an asset is missing
+     *                                    characters long or an asset is missing or not an image
      * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public function addQrCodeEsrFooter(
@@ -813,7 +842,7 @@ class TCPDF extends BaseTcpdf
      *
      * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
      * @throws InvalidArgumentException   if $mode string is not "S" or "K", a country code is not two
-     *                                    characters long or an asset is missing
+     *                                    characters long or an asset is missing or not an image
      * @throws SwissQrBillInvalidArgument if the amount is out of range
      */
     public function addQrCodeEsrPage(
@@ -885,8 +914,10 @@ class TCPDF extends BaseTcpdf
      *
      * @param Mode|null $qrBillMode strict or lenient; null for {@see getQrBillMode()}
      *
-     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException if a bundled asset cannot be resolved
+     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if an asset is missing or not an image
+     * @throws SwissQrBillInvalidArgument if the amount is out of range: {@see EsrPayment} checks it
+     *                                    when built, but its properties stay writable
      */
     public function addEsrPaymentFooter(EsrPayment $payment, Address $recipient, Address $sender, bool $use_optional_page_break = true, ?Mode $qrBillMode = null): void
     {
@@ -905,8 +936,10 @@ class TCPDF extends BaseTcpdf
      *
      * @param Mode|null $qrBillMode strict or lenient; null for {@see getQrBillMode()}
      *
-     * @throws InvalidQrBill            in strict mode, if the bill breaks a rule of the QR-bill standard
-     * @throws InvalidArgumentException if a bundled asset cannot be resolved
+     * @throws InvalidQrBill              in strict mode, if the bill breaks a rule of the QR-bill standard
+     * @throws InvalidArgumentException   if an asset is missing or not an image
+     * @throws SwissQrBillInvalidArgument if the amount is out of range: {@see EsrPayment} checks it
+     *                                    when built, but its properties stay writable
      */
     public function addEsrPaymentPage(EsrPayment $payment, Address $recipient, Address $sender, ?Mode $qrBillMode = null): void
     {

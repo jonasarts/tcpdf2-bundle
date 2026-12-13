@@ -102,7 +102,7 @@ The positional API (`PDFHelper::addQrCodeEsr()`, and the service-level
 unchanged, including its own country-code check, which only looks at the length.
 
 Every entry point builds and checks the whole bill - mode, country codes, amount and the
-two image assets - before it starts a page or draws anything. A rejected bill throws an
+two image assets (they exist and are images) - before it starts a page or draws anything. A rejected bill throws an
 `InvalidArgumentException` - the bundle's own (mode, country code, asset) or that of
 `jonasarts/swiss-qr-bill` (amount, `Address` country code), see
 [Exceptions](02-basic-usage.md#exceptions) - and leaves the document exactly as it was:

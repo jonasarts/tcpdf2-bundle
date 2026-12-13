@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- PHPStan checks the documented error surface: every method declares, with
+  `@throws`, the bundle's own exceptions and those of `jonasarts/swiss-qr-bill` it
+  passes through. The docs of `Address::combined()` / `structured()`,
+  `TCPDF::createA3()`-`createA6()`, `PDFHelper::addEsrPayment()` and
+  `TCPDF::addEsrPaymentFooter()` / `addEsrPaymentPage()` name exceptions that
+  were missing; "Using the bundle" describes how errors reach the application.
 - `TCPDF` (page format/orientation, `drawImage()`, `setEsrOuterBorder()`),
   `PDFHelper` (address type, country code, asset, address-box format),
   `Dto\EsrPayment` (no account) and the deprecated
@@ -30,8 +36,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tests spread into the entry points have a shared array shape
   (`tests/Support/EsrArgumentTypes.php`).
 
+### Deprecated
+
+- An extra allowed path (`TCPDF` constructor, `$extraAllowedPaths`) that does
+  not resolve is still ignored, but raises a silenced `E_USER_DEPRECATED`; it
+  throws `Exception\InvalidArgumentException` in 9.0.
+
 ### Fixed
 
+- A QR-bill asset that exists but is not an image (`asset_schere` /
+  `asset_kreuz`, `EsrPayment::$assetSchere` / `$assetKreuz`) is rejected before
+  the bill starts a page or draws anything, with
+  `Exception\InvalidArgumentException` ("TCPDF asset is not an image"). The
+  footers used to break to a new page and draw the separators first; the
+  scissors then failed with the bundle's exception, the cross with the
+  engine's `Com\Tecnick\Pdf\Image\Exception`.
 - Test double `TracingTCPDF::setFont()` named the parent's private
   `DEFAULT_FONT_*` constants as defaults, which fails as soon as a default is
   used; it repeats the values now.

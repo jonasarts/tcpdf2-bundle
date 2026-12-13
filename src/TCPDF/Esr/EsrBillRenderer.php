@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\TCPDF\Esr;
 
+use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
 use jonasarts\SwissQrBill\QrBill;
 
@@ -41,6 +42,9 @@ abstract class EsrBillRenderer
      *                                      through the {@see QrBill} it wraps
      * @param string         $scissorsAsset absolute path of the scissors glyph
      * @param string         $crossAsset    absolute path of the Swiss cross
+     *
+     * @throws InvalidArgumentException if an asset is not an image; the entry points have
+     *                                  checked both before they start a page
      */
     public static function render(TCPDF $pdf, QrBill|EsrBill $bill, string $scissorsAsset, string $crossAsset): void
     {
@@ -61,6 +65,8 @@ abstract class EsrBillRenderer
 
     /**
      * The tear-off fold line, the split between the two parts, and the scissors glyph.
+     *
+     * @throws InvalidArgumentException if the scissors asset is not an image
      */
     private static function drawSeparators(TCPDF $pdf, string $scissorsAsset, float $outerBorder): void
     {
@@ -140,6 +146,8 @@ abstract class EsrBillRenderer
 
     /**
      * Zahlteil - the right part, carrying the QR code.
+     *
+     * @throws InvalidArgumentException if the cross asset is not an image
      */
     private static function drawPaymentPart(TCPDF $pdf, TCPDF $probe, QrBill $bill, string $crossAsset, float $outerBorder): void
     {

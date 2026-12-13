@@ -107,8 +107,19 @@ accurate, it is the only migration path there is.
   existing `catch` blocks keep working. `tests/Unit/ExceptionContractTest.php` sweeps
   every `throw new` in `src/`; never throw `\Exception` or a bare SPL exception.
   Exceptions of `jonasarts/swiss-qr-bill` (`InvalidQrBill`, its
-  `InvalidArgumentException`) pass through unwrapped; document them with
+  `InvalidArgumentException`) and of the tc-lib-pdf engine pass through unwrapped:
+  both are part of the public API (the library's types are in the method
+  signatures; the engine is the parent class). Document the library's with
   `@throws` under the alias `SwissQrBillInvalidArgument`.
+- Error surface: PHPStan checks `@throws` (`exceptions.check.missingCheckedExceptionInThrows`
+  and `tooWideThrowType`, checked: `TCPDFException`, `SwissQrBillException`). Fix a
+  finding by documenting the exception. Only a checked exception that cannot occur
+  by construction gets a scoped `ignoreErrors` entry (identifier, message, path),
+  with the reason as a comment; tests are exempt as a whole. Check everything before
+  the first side effect (a rejected QR-bill leaves the document as it was). Never
+  swallow an error or fall back silently: where throwing would break BC in a
+  minor, raise a silenced `E_USER_DEPRECATED` ("Since jonasarts/tcpdf2-bundle X.Y:
+  ... will throw ... in 9.0") and throw in the next major. Never map to HTTP.
 - Public services (the `TCPDF` service) are tested against the real container
   (`self::$kernel->getContainer()`), not `self::getContainer()`, which also
   exposes private services.

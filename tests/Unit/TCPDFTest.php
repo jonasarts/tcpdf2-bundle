@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\TCPDFBundle\Tests\Unit;
 
+use Closure;
 use Com\Tecnick\Pdf\Tcpdf as BaseTcpdf;
 use jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\TCPDFBundle\TCPDF\TCPDF;
@@ -124,5 +125,46 @@ class TCPDFTest extends TestCase
         foreach (['helvetica', 'helveticab', 'helveticai', 'helveticabi'] as $font) {
             $this->assertFileExists(TCPDF::fontsPath().'/'.$font.'.json');
         }
+    }
+
+    /**
+     * An extra allowed path that does not resolve used to be dropped without a word, so a
+     * typo surfaced only later, as the engine refusing to read a file. It is still dropped,
+     * but raises a deprecation (silenced, as Symfony does): it throws in 9.0.
+     *
+     * Swept: a missing path alone and between existing ones; existing paths raise nothing.
+     */
+    public function testAnExtraAllowedPathThatDoesNotResolveIsDeprecated(): void
+    {
+        $missing = '/nowhere/tcpdf2-fonts';
+        $message = 'Since jonasarts/tcpdf2-bundle 8.7: the allowed path "/nowhere/tcpdf2-fonts" cannot be resolved and is ignored; this will throw a jonasarts\Bundle\TCPDFBundle\Exception\InvalidArgumentException in 9.0.';
+
+        foreach ([[$missing], [__DIR__, $missing, sys_get_temp_dir()]] as $paths) {
+            $this->assertSame([$message], $this->deprecations(static fn (): TCPDF => new TCPDF('P', 'mm', 'A4', $paths)), implode(', ', $paths));
+        }
+
+        $this->assertSame([], $this->deprecations(static fn (): TCPDF => new TCPDF('P', 'mm', 'A4', [__DIR__, sys_get_temp_dir()])));
+        $this->assertSame([], $this->deprecations(static fn (): TCPDF => new TCPDF()));
+    }
+
+    /**
+     * @return list<string> the E_USER_DEPRECATED messages raised while $call ran
+     */
+    private function deprecations(Closure $call): array
+    {
+        $messages = [];
+        set_error_handler(static function (int $level, string $message) use (&$messages): bool {
+            $messages[] = $message;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            $call();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $messages;
     }
 }

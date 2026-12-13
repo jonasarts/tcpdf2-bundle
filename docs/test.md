@@ -69,7 +69,7 @@ Swiss QR-bill logic:
 
 - `TCPDFTest` — the `TCPDF` / `PDFHelper` drawing behaviour, exercised via
   `tests/Support/RecordingTCPDF` (a recording double that captures the drawing
-  calls).
+  calls), and the deprecation of an extra allowed path that does not resolve.
 - `AddressBoxTest` / `HeaderFooterTest` — layout helpers, their millimetre coordinates
   and the debug frame.
 - `EsrPartyTest` — field limits, name trimming and the per-mode QR-bill address lines.
@@ -83,7 +83,8 @@ Swiss QR-bill logic:
   stubs the barcode, images and HTML renderer, so it would stay green even if none of them
   worked; this one actually produces a PDF.
 - `EsrEntryPointsTest` — page-break behaviour of the footer/page variants and the
-  validation contracts (mode, country codes, missing assets).
+  validation contracts (mode, country codes, assets that are missing or not images),
+  each rejected before a page is started or anything is drawn.
 - `QrBillModeTest` — the strict QR-bill mode: one rejected bill per violation group
   through every entry point, chosen per call and per document, with nothing drawn and
   no page started; a valid bill drawn the same in both modes; the deprecation the

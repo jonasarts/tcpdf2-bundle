@@ -155,7 +155,7 @@ error of the bundle:
 
 | Exception (`jonasarts\Bundle\TCPDFBundle\Exception\…`) | Extends | Thrown when |
 |---|---|---|
-| `InvalidArgumentException` | `\InvalidArgumentException` | an unknown page format or orientation, an image `drawImage()` cannot measure, a QR-bill outer border outside 5-7 mm, an address type other than "S"/"K", a country code of the positional QR-bill API that is not two characters long, a missing QR-bill asset, an unknown address-box format, or (deprecated `BankingUtils`) a reference input that is not digits or has the wrong length |
+| `InvalidArgumentException` | `\InvalidArgumentException` | an unknown page format or orientation, an image `drawImage()` cannot measure, a QR-bill outer border outside 5-7 mm, an address type other than "S"/"K", a country code of the positional QR-bill API that is not two characters long, a QR-bill asset that is missing or not an image, an unknown address-box format, or (deprecated `BankingUtils`) a reference input that is not digits or has the wrong length |
 
 The class extends the SPL exception the bundle threw before 8.7 (same message), so
 existing `catch` blocks for it keep working.
@@ -184,5 +184,29 @@ try {
     // the QR-bill library: e.g. a rule of the strict mode
 }
 ```
+
+### How errors reach your application
+
+- **Nothing is swallowed or converted.** The bundle catches no exception, logs nothing
+  and maps nothing to HTTP; an exception reaches your code as thrown. Which status code
+  a rejected bill gets is your controller's decision.
+- **Checked before anything is drawn.** The QR-bill entry points check the whole bill -
+  address type, country codes, amount, and that both assets exist and are images -
+  before they start a page or draw anything, so a rejected bill leaves the document as
+  it was. The same holds for the strict mode's `InvalidQrBill`.
+- **Engine exceptions pass through.** `TCPDF` extends `Com\Tecnick\Pdf\Tcpdf`, so the
+  whole engine API is the service's API, and the engine's exceptions reach you
+  unchanged: tc-lib-pdf has one `Exception` class per component
+  (`Com\Tecnick\Pdf\Font\Exception`, `Com\Tecnick\Pdf\Image\Exception`,
+  `Com\Tecnick\File\Exception`, ...), each extending `\Exception` directly, with no
+  common base. They mean the engine could not do its part (a font or file it cannot
+  read, a broken image), not that the bundle rejected an argument.
+- **Deprecations, not errors, for what will throw in 9.0.** An extra allowed path that
+  does not resolve, and the lenient QR-bill mode, raise a silenced `E_USER_DEPRECATED`
+  (as Symfony does): it shows up in the profiler and the deprecation log, and nothing
+  else changes.
+- **Configuration errors fail at container build.** An unknown `tcpdf.qr_bill.mode`
+  raises Symfony's `InvalidConfigurationException` on `cache:clear`, not at the first
+  request.
 
 [Return to the index.](index.md)

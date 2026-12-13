@@ -52,6 +52,8 @@ final class Address
      *
      * Deprecated. The Swiss Implementation Guidelines 2.3, in force since 21 November
      * 2025, removed the option for combined address fields. Use {@see structured()}.
+     *
+     * @throws SwissQrBillInvalidArgument if the country code is not two letters
      */
     public static function combined(string $name, ?string $addressLine1 = null, ?string $addressLine2 = null, string $countryCode = 'CH'): self
     {
@@ -60,6 +62,8 @@ final class Address
 
     /**
      * Structured-address party (mode S): name + street/building/postal/city.
+     *
+     * @throws SwissQrBillInvalidArgument if the country code is not two letters
      */
     public static function structured(string $name, ?string $street, ?string $buildingNumber, ?string $postalCode, ?string $city, string $countryCode = 'CH'): self
     {

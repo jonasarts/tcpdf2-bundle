@@ -168,10 +168,14 @@ final class EsrEntryPointsTest extends TestCase
             'negative amount' => ['amount' => -1],
             'missing scissors asset' => ['asset_schere' => '/nowhere/schere.png'],
             'missing cross asset' => ['asset_kreuz' => '/nowhere/ch-kreuz.png'],
+            'scissors asset is not an image' => ['asset_schere' => __FILE__],
+            'cross asset is not an image' => ['asset_kreuz' => __FILE__],
         ];
         $typedRejections = [
             'missing scissors asset' => ['assetSchere' => '/nowhere/schere.png'],
             'missing cross asset' => ['assetKreuz' => '/nowhere/ch-kreuz.png'],
+            'scissors asset is not an image' => ['assetSchere' => __FILE__],
+            'cross asset is not an image' => ['assetKreuz' => __FILE__],
         ];
 
         $recipient = Address::structured('Robert Schneider AG', 'Rue du Lac', '1268', '2501', 'Biel', 'CH');
