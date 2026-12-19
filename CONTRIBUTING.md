@@ -83,6 +83,28 @@ Reference (SCOR). Hold the first against a C5 window envelope and the layout
 against the [Style Guide](https://www.six-group.com/dam/download/banking-services/standardization/qr-bill/style-guide-qr-bill-de.pdf),
 whose mock-ups are drawn 1:1 — distances can be measured off them directly.
 
+### Every variant at once
+
+A demo route renders every variant of the QR-bill into one PDF, one payment part per
+page, each headed with its variant:
+
+```bash
+php -S 127.0.0.1:8000 tools/qr-bill-demo.php
+```
+
+Then open <http://127.0.0.1:8000/qr-bill-demo> (`/` redirects there). The matrix is
+address type S/K x CHF/EUR x reference QRR/SCOR/NON x with/without amount x
+with/without debtor: 48 combinations, of which 40 are rendered after a summary page
+that lists them with their page numbers. Skipped, and listed on the summary page with
+the reason `jonasarts/swiss-qr-bill` gives: the 8 QR references in EUR (IG 2.4 permits a
+QR reference only with CHF). The address type K is no longer permitted (IG 2.3) and the
+bundle renders only strict bills; the demo builds the K bills in the library's
+deprecated lenient mode, hands them to `EsrBillRenderer::render()` and marks every K
+page with a "K - DEPRECATED / NICHT VERWENDEN" watermark.
+
+The route lives in the test kernel (`tests/Support/Demo/QrBillDemoKernel`), never in
+`src/`; `tests/Integration/QrBillDemoTest` calls it and counts the pages.
+
 `/tools` is `export-ignore`d and is covered by `cs-check` and `rector-check`
 like `src` and `tests`.
 
