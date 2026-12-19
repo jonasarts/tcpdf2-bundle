@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Requires `jonasarts/swiss-qr-bill` `^2.0.2` (was `^2.0`), so every install gets the
+  fixes of 2.0.1: a country code must be two ASCII letters on every platform (a byte
+  such as "ê" was taken for a letter under some locales), the values that an exception
+  of `jonasarts/swiss-qr-bill` quotes are cut to 40 characters and escaped (a line
+  break in a value could forge a log entry), and the strict check of a long value runs
+  in linear time. The messages of these exceptions, which pass through the bundle,
+  change accordingly; their classes do not.
+
 ## [9.0.0] - 2026-12-14
 
 The upgrade steps are in [UPGRADE-9.0.md](UPGRADE-9.0.md).

@@ -24,7 +24,7 @@ accurate, it is the only migration path there is.
 - After editing `composer.json`, run `composer normalize` and
   `composer validate --strict`. `composer normalize` owns field order/format.
 - Keep `require` minimal and correct: `php`, `ext-ctype`, `ext-mbstring`,
-  `jonasarts/swiss-qr-bill` (`^2.0`), `tecnickcom/tc-lib-pdf` and the `symfony/*`
+  `jonasarts/swiss-qr-bill` (`^2.0.2`), `tecnickcom/tc-lib-pdf` and the `symfony/*`
   components used at runtime, at `^7.4 || ^8.0`. Services are configured in
   `config/services.php` (never YAML/XML).
 - The QR-bill rules (payload, references, accounts, field limits, print forms) live
