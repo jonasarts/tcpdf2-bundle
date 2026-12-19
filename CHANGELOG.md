@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [9.0.1] - 2026-12-19
+
 ### Changed
 
 - Requires `jonasarts/swiss-qr-bill` `^2.0.2` (was `^2.0`), so every install gets the
