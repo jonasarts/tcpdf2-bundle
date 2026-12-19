@@ -102,15 +102,20 @@ final class DrawingPrimitivesTest extends TestCase
     }
 
     /**
-     * Blanks the trailer's /ID and the XMP document/instance UUIDs. Both identify the
-     * document instance and differ on every construction; neither says anything about the
-     * content, which is what this comparison is about.
+     * Blanks the trailer's /ID, the XMP document/instance UUIDs and the timestamps (the
+     * Info dictionary's /CreationDate and /ModDate, the XMP dates). They identify the
+     * document instance or the second it was built in, so two documents built across a
+     * second boundary differ in them; none of them says anything about the content, which
+     * is what this comparison is about.
      */
     private function withoutIdentity(string $pdf): string
     {
         $pdf = (string) preg_replace('/\/ID \[[^\]]*\]/', '/ID [ ]', $pdf);
 
-        return (string) preg_replace('/uuid:[0-9a-f-]{36}/', 'uuid:', $pdf);
+        $pdf = (string) preg_replace('/uuid:[0-9a-f-]{36}/', 'uuid:', $pdf);
+        $pdf = (string) preg_replace('/\(D:\d{14}[^)]*\)/', '(D:)', $pdf);
+
+        return (string) preg_replace('#<xmp:(\w+Date)>[^<]*</xmp:\1>#', '<xmp:$1></xmp:$1>', $pdf);
     }
 
     public function testMeasureHtmlHeightGrowsWithContent(): void
